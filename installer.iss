@@ -1,0 +1,92 @@
+﻿; Installer für TimeTaskTweak - Coded by W-BABY
+; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
+;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
+#ifndef MyAppVersion
+  #define MyAppVersion "6.0"
+#endif
+#define MyAppName "TimeTaskTweak"
+#define MyAppExeName "TimeTaskTweak.exe"
+
+[Setup]
+AppId={{B3F1C2D4-7A55-4E0B-9C1E-5D2A8F6E1A11}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher=W-BABY
+DefaultDirName={autopf}\{#MyAppName}
+DisableWelcomePage=yes
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
+ShowLanguageDialog=yes
+SetupIconFile=ttt.ico
+UninstallDisplayIcon={app}\ttt.ico
+UninstallDisplayName={#MyAppName}
+OutputDir=installer_output
+OutputBaseFilename=TimeTaskTweak_Installer
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=lowest
+CloseApplications=yes
+
+[Languages]
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"; LicenseFile: "HAFTUNG_de.txt"
+Name: "english"; MessagesFile: "compiler:Default.isl"; LicenseFile: "HAFTUNG_en.txt"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"; LicenseFile: "HAFTUNG_ru.txt"
+
+[Messages]
+german.WizardLicense=WARNUNG - Haftungsausschluss
+german.LicenseLabel=Bitte lies diese Warnung, bevor du fortfährst.
+german.LicenseLabel3=Bitte lies den folgenden Haftungsausschluss. Du musst ihm zustimmen, um TimeTaskTweak zu installieren.
+german.LicenseAccepted=Ich habe die Warnung gelesen und &akzeptiere sie
+german.LicenseNotAccepted=Ich &lehne ab (Installation abbrechen)
+english.WizardLicense=WARNING - Disclaimer
+english.LicenseLabel=Please read this warning before you continue.
+english.LicenseLabel3=Please read the following disclaimer. You must accept it to install TimeTaskTweak.
+english.LicenseAccepted=I have read the warning and &accept it
+english.LicenseNotAccepted=I &decline (cancel installation)
+russian.WizardLicense=ПРЕДУПРЕЖДЕНИЕ - Отказ от ответственности
+russian.LicenseLabel=Пожалуйста, прочитайте это предупреждение, прежде чем продолжить.
+russian.LicenseLabel3=Пожалуйста, прочитайте следующий отказ от ответственности. Чтобы установить TimeTaskTweak, необходимо его принять.
+russian.LicenseAccepted=Я прочитал(а) предупреждение и &принимаю его
+russian.LicenseNotAccepted=Я &отказываюсь (отменить установку)
+
+[CustomMessages]
+german.UninstallName=deinstallieren
+english.UninstallName=uninstall
+russian.UninstallName=удалить
+german.RevertAsk=Sollen die mit TimeTaskTweak geänderten Windows-Einstellungen vor dem Entfernen zurückgesetzt werden?%n%nHinweis: Tweaks, die Administratorrechte brauchen, kann der Deinstaller nicht zurücksetzen. Schalte sie vorher im Programm aus.
+english.RevertAsk=Should the Windows settings changed by TimeTaskTweak be reset before removal?%n%nNote: tweaks that need administrator rights cannot be reset by the uninstaller. Turn them off in the program first.
+russian.RevertAsk=Сбросить настройки Windows, изменённые TimeTaskTweak, перед удалением?%n%nПримечание: твики, требующие прав администратора, деинсталлятор сбросить не может. Сначала выключите их в программе.
+
+[Files]
+Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ttt.ico"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ttt.ico"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ttt.ico"
+Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstallexe}"; IconFilename: "{app}\ttt.ico"
+
+[Registry]
+; Gewählte Sprache -> das Programm startet in derselben Sprache
+Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  rc: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    if MsgBox(CustomMessage('RevertAsk'), mbConfirmation, MB_YESNO) = IDYES then
+    begin
+      Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--revert-all', '', SW_HIDE, ewWaitUntilTerminated, rc);
+      DelTree(ExpandConstant('{userappdata}\TimeTaskTweak'), True, True, True);
+    end;
+    Exec('taskkill', '/IM {#MyAppExeName} /F /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  end;
+end;

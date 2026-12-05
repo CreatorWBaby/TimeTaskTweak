@@ -1,0 +1,22 @@
+﻿WARNING / DISCLAIMER
+
+Please read this notice carefully before installing TimeTaskTweak.
+
+1. Changes to your system
+On request, TimeTaskTweak changes Windows and driver settings, for example registry values, the power plan, the boot configuration (bcdedit), scheduler settings and NVIDIA driver settings. Depending on your system, such changes can lead to performance problems, instability, crashes or, in the worst case, data loss.
+
+2. No liability
+The software is provided "as is", without any warranty. The author (W-BABY) is not liable for errors in the software or for damages resulting from its installation, use or removal, to the extent permitted by law. You use it at your own risk. Mandatory statutory liability, for example in cases of intent or gross negligence, remains unaffected.
+
+3. Recommendation
+Create a Windows restore point before making changes. TimeTaskTweak saves the original values; the "off" switch restores them. However, a restoration cannot be guaranteed in every case.
+
+4. Notes
+- Some tweaks (admin tweaks) require administrator rights and sometimes a restart.
+- The NVIDIA functions are experimental. Please check in the NVIDIA Control Panel whether the values were set as expected.
+- Some games or anti-cheat programs may view system changes critically. Check this yourself if in doubt.
+- This is not official software from Microsoft or NVIDIA.
+
+If you do not agree, choose "I decline" and the installation will be cancelled.
+
+TimeTaskTweak - Coded by W-BABY

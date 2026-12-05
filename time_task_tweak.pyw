@@ -1,0 +1,2418 @@
+# -*- coding: utf-8 -*-
+"""
+TimeTaskTweak  (V1 Messung + V2 Latenz-Optimierung)
+Coded by W-BABY
+
+- Willkommensbildschirm mit Windows-Benutzernamen
+- Always-on-top-Overlay: Maus-, Tastatur- und GPU-Messung
+- V2: Latenz-Tweaks direkt im Programm (mit Zurücksetzen)
+
+Benötigt: Windows 10/11, Python 3.10+, PySide6   (pip install pyside6)
+Start:    Doppelklick auf die .pyw  (oder:  pythonw time_task_tweak.pyw)
+"""
+import sys
+import os
+import re
+import json
+import time
+import uuid
+import html
+import socket
+import struct
+import ipaddress
+import ctypes
+import getpass
+import tempfile
+import threading
+import subprocess
+import statistics
+import winreg
+import ctypes.wintypes as wt
+from collections import deque, Counter
+
+FROZEN = getattr(sys, "frozen", False)
+APP_VERSION = "6.0"
+AUTHOR = "W-BABY"
+CREATE_NO_WINDOW = 0x08000000
+APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
+BACKUP_FILE = os.path.join(APP_DIR, "backup.json")
+
+
+# ---------------------------------------------------------------------------
+# Sprache: Deutsch / English / Русский
+# Der Installer schreibt die Wahl in die Registry; sonst gilt die Windows-Sprache.
+# Zum Testen:  TimeTaskTweak.exe --lang ru
+# ---------------------------------------------------------------------------
+def _detect_lang():
+    try:
+        for i, a in enumerate(sys.argv):
+            if a == "--lang" and i + 1 < len(sys.argv) and sys.argv[i + 1][:2].lower() in ("de", "en", "ru"):
+                return sys.argv[i + 1][:2].lower()
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+                v = str(winreg.QueryValueEx(k, "Language")[0]).lower()
+            for code, name in (("de", "german"), ("en", "english"), ("ru", "russian")):
+                if v in (code, name):
+                    return code
+        except OSError:
+            pass
+        primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+        return {0x07: "de", 0x19: "ru"}.get(primary, "en")
+    except Exception:
+        return "de"
+
+
+LANG = _detect_lang()
+
+TR = {
+    # Gruppen
+    "Maus & Tastatur": ("Mouse & Keyboard", "Мышь и клавиатура"),
+    "Windows & Gaming": ("Windows & Gaming", "Windows и игры"),
+    "msconfig / Boot (Admin)": ("msconfig / Boot (admin)", "msconfig / загрузка (админ)"),
+    "System-Scheduler (Admin)": ("System scheduler (admin)", "Системный планировщик (админ)"),
+    "NVIDIA-Systemsteuerung": ("NVIDIA Control Panel", "Панель управления NVIDIA"),
+    # Tweaks
+    "Mausbeschleunigung aus": ("Mouse acceleration off", "Ускорение мыши выключено"),
+    "Zeigerbeschleunigung aus: 1:1-Mausbewegung": ("Pointer acceleration off: 1:1 mouse movement", "Ускорение указателя выключено: движение 1:1"),
+    "Schnelle Tastenwiederholung": ("Fast key repeat", "Быстрый повтор клавиш"),
+    "Kürzeste Verzögerung, höchste Wiederholrate": ("Shortest delay, highest repeat rate", "Минимальная задержка, максимальная скорость повтора"),
+    "Einrast-/Filtertasten-Popups aus": ("Sticky/Filter keys popups off", "Окна залипания/фильтрации клавиш выключены"),
+    "Kein Popup mehr bei 5× Shift oder Shift gedrückt halten": ("No popup when pressing Shift 5× or holding Shift", "Нет окна при 5× Shift или удержании Shift"),
+    "Windows-Spielmodus an": ("Windows Game Mode on", "Игровой режим Windows включён"),
+    "Spiele bekommen Vorrang vor Hintergrundaufgaben": ("Games get priority over background tasks", "У игр приоритет над фоновыми задачами"),
+    "Game-DVR / Hintergrundaufnahme aus": ("Game DVR / background recording off", "Game DVR / фоновая запись выключены"),
+    "Keine Hintergrundaufnahme der Xbox Game Bar": ("No background recording by Xbox Game Bar", "Без фоновой записи Xbox Game Bar"),
+    "Energieplan Höchstleistung": ("High Performance power plan", "Схема питания «Высокая производительность»"),
+    "Kein Takt-Drosseln durch Windows": ("No clock throttling by Windows", "Windows не снижает частоты"),
+    "USB-Energiesparen aus": ("USB power saving off", "Энергосбережение USB выключено"),
+    "Maus/Tastatur gehen nie in den USB-Ruhezustand": ("Mouse/keyboard never enter USB suspend", "Мышь и клавиатура не засыпают по USB"),
+    "DirectX Flip-Modell (Fensterspiele)": ("DirectX flip model (windowed games)", "Flip-модель DirectX (оконные игры)"),
+    "Weniger Latenz in Fenster-/Borderless-Spielen": ("Lower latency in windowed/borderless games", "Меньше задержка в оконных играх и играх без рамки"),
+    "Timer-Auflösung 0,5 ms (TimerResolution, versteckt)": ("Timer resolution 0.5 ms (TimerResolution, hidden)", "Разрешение таймера 0,5 мс (TimerResolution, скрыто)"),
+    "Unsichtbarer Hintergrundprozess, läuft auch nach Schließen des Fensters weiter": ("Invisible background process, keeps running after the window is closed", "Невидимый фоновый процесс, работает и после закрытия окна"),
+    "Menüs & Fenster ohne Verzögerung": ("Menus & windows without delay", "Меню и окна без задержки"),
+    "Menü-Verzögerung 0 ms, Fenster-Animation aus (nach Neuanmeldung)": ("Menu delay 0 ms, window animation off (after sign-in)", "Задержка меню 0 мс, анимация окон выкл. (после повторного входа)"),
+    "Boot-Wartezeit 3 s": ("Boot timeout 3 s", "Время ожидания загрузки 3 с"),
+    "Wie msconfig › Boot › Timeout": ("Like msconfig › Boot › Timeout", "Как в msconfig › Загрузка › Время ожидания"),
+    "Dynamischer Timer-Tick aus": ("Dynamic timer tick off", "Динамический тик таймера выключен"),
+    "bcdedit disabledynamictick – Wirkung je nach PC umstritten": ("bcdedit disabledynamictick – effect varies by PC, disputed", "bcdedit disabledynamictick – эффект зависит от ПК, спорный"),
+    "GPU-Hardwareplanung (HAGS)": ("GPU hardware scheduling (HAGS)", "Аппаратное планирование GPU (HAGS)"),
+    "Hardware-accelerated GPU Scheduling an": ("Hardware-accelerated GPU Scheduling on", "Hardware-accelerated GPU Scheduling включено"),
+    "Multimedia-Scheduler für Spiele": ("Multimedia scheduler for games", "Мультимедийный планировщик для игр"),
+    "Systemreaktion 0, keine Netzwerk-Drosselung, Spiele-Priorität hoch": ("System responsiveness 0, no network throttling, high game priority", "Отзывчивость системы 0, без сетевого ограничения, высокий приоритет игр"),
+    "Hochauflösender System-Timer": ("High-resolution system timer", "Высокоточный системный таймер"),
+    "Timer-Auflösung 0,5 ms (GlobalTimerResolutionRequests)": ("Timer resolution 0.5 ms (GlobalTimerResolutionRequests)", "Разрешение таймера 0,5 мс (GlobalTimerResolutionRequests)"),
+    "Maximale Leistung bevorzugen": ("Prefer maximum performance", "Предпочитать максимальную производительность"),
+    "3D-Einstellungen › Energieverwaltung (nur Änderungen aus diesem Programm werden angezeigt)": ("3D settings › Power management (only changes made by this program are shown)", "Параметры 3D › Управление электропитанием (показываются только изменения из этой программы)"),
+    "Modus für niedrige Latenz: Ein": ("Low latency mode: On", "Режим низкой задержки: вкл."),
+    "3D-Einstellungen › Low Latency Mode (nur Änderungen aus diesem Programm werden angezeigt)": ("3D settings › Low Latency Mode (only changes made by this program are shown)", "Параметры 3D › Low Latency Mode (показываются только изменения из этой программы)"),
+    # Meldungen
+    "Unbekannte GPU": ("Unknown GPU", "Неизвестный GPU"),
+    "GPU wird erkannt …": ("Detecting GPU …", "Определение GPU …"),
+    "Admin nötig": ("Admin required", "Нужен админ"),
+    "keine NVIDIA": ("no NVIDIA", "нет NVIDIA"),
+    "unbekannt": ("unknown", "неизвестно"),
+    "unbekannter Fehler": ("unknown error", "неизвестная ошибка"),
+    "Höchstleistung auf diesem PC nicht verfügbar": ("High Performance is not available on this PC", "«Высокая производительность» недоступна на этом ПК"),
+    "Energieplan nicht umschaltbar": ("Power plan cannot be switched", "Не удаётся переключить схему питания"),
+    "USB-Einstellung nicht änderbar": ("USB setting cannot be changed", "Не удаётся изменить настройку USB"),
+    "bcdedit fehlgeschlagen": ("bcdedit failed", "bcdedit завершился с ошибкой"),
+    "Hintergrundprozess konnte nicht starten": ("Background process could not start", "Фоновый процесс не запустился"),
+    "System-Timer jetzt %.2f ms": ("System timer now %.2f ms", "Системный таймер сейчас %.2f мс"),
+    "Ziel eingeben": ("Enter a target", "Введите адрес"),
+    "Host nicht gefunden": ("Host not found", "Хост не найден"),
+    "keine aktive Verbindung": ("no active connection", "нет активного соединения"),
+    "Fehler: %s": ("Error: %s", "Ошибка: %s"),
+    "Fehler": ("Error", "Ошибка"),
+    "Herzlich Willkommen, %s": ("Welcome, %s", "Добро пожаловать, %s"),
+    # Oberfläche
+    "Maus:": ("Mouse:", "Мышь:"),
+    "Tastatur:": ("Keyboard:", "Клавиатура:"),
+    "Internet:": ("Internet:", "Интернет:"),
+    "Internet": ("Internet", "Интернет"),
+    "bewege die Maus …": ("move the mouse …", "двигайте мышь …"),
+    "(Tippabstand · für Takt: 2 Tasten zugleich)": ("(typing gap · for polling: press 2 keys at once)", "(интервал набора · для частоты: 2 клавиши сразу)"),
+    "tippe etwas …": ("type something …", "печатайте …"),
+    "misst …": ("measuring …", "измерение …"),
+    " · zuletzt": (" · last value", " · последнее"),
+    "(%.0f FPS · Display)": ("(%.0f FPS · display)", "(%.0f FPS · дисплей)"),
+    "Timeout": ("Timeout", "Таймаут"),
+    "AN": ("ON", "ВКЛ"),
+    "AUS": ("OFF", "ВЫКЛ"),
+    "an": ("on", "вкл."),
+    "aus": ("off", "выкл."),
+    "Neu messen": ("Measure again", "Измерить заново"),
+    "Alle an": ("All on", "Все вкл."),
+    "Alle aus": ("All off", "Все выкл."),
+    "msconfig öffnen": ("Open msconfig", "Открыть msconfig"),
+    "Autostart-Programme": ("Startup programs", "Автозагрузка"),
+    "Als Administrator neu starten (für Admin-Tweaks)": ("Restart as administrator (for admin tweaks)", "Запуск от имени администратора"),
+    "Maus bewegen bzw. tippen, damit gemessen wird.": ("Move the mouse or type to take measurements.", "Двигайте мышь или печатайте, чтобы шло измерение."),
+    "Host oder IP eingeben, Enter drücken": ("Enter host or IP, press Enter", "Введите хост или IP и нажмите Enter"),
+    "Internet allgemein (1.1.1.1)": ("Internet in general (1.1.1.1)", "Интернет в целом (1.1.1.1)"),
+    "Eigenes Ziel …": ("Custom target …", "Свой адрес …"),
+    "%s  ·  keine Verbindung": ("%s  ·  no connection", "%s  ·  нет соединения"),
+    "(Ø %.1f · Jitter %.1f · Verlust %d %%)": ("(avg %.1f · jitter %.1f · loss %d %%)", "(сред. %.1f · джиттер %.1f · потери %d %%)"),
+    "⟲ = wirkt erst nach Neustart/Neuanmeldung": ("⟲ = takes effect after restart/sign-in", "⟲ = вступает в силу после перезагрузки/повторного входа"),
+    "  (Neustart nötig)": ("  (restart required)", "  (нужна перезагрузка)"),
+    "Schaltet alle verfügbaren Tweaks ein (außer den umstrittenen).": ("Turns on all available tweaks (except the disputed ones).", "Включает все доступные твики (кроме спорных)."),
+    "Schaltet alle aktiven Tweaks aus und stellt die Originalwerte wieder her.": ("Turns off all active tweaks and restores the original values.", "Выключает все активные твики и восстанавливает исходные значения."),
+    "Zeit zwischen Maus-Bewegungsberichten (Median) ≈ Polling-Intervall.": ("Time between mouse movement reports (median) ≈ polling interval.", "Время между отчётами о движении мыши (медиана) ≈ интервал опроса."),
+    "Zeit zwischen aufeinanderfolgenden Tastenereignissen (Median).\nDas ist der Tastenabstand beim Tippen, kein Hardware-Polling.": ("Time between consecutive key events (median).\nThis is the spacing between keystrokes while typing, not hardware polling.", "Время между последовательными событиями клавиш (медиана).\nЭто интервал между нажатиями при наборе, а не опрос оборудования."),
+    "Ping zum Server der gewählten Anwendung (ICMP, sonst TCP-Verbindungsaufbau).\nICMP-Werte haben 1-ms-Auflösung.": ("Ping to the server of the selected application (ICMP, otherwise TCP connection time).\nICMP values have 1 ms resolution.", "Пинг до сервера выбранного приложения (ICMP, иначе время установки TCP-соединения).\nЗначения ICMP имеют точность 1 мс."),
+    "Zeigt Anwendungen mit aktiver TCP-Verbindung (Browser, Launcher, Chat …).\nReine UDP-Spiele erscheinen nicht – nutze dafür „Eigenes Ziel“ mit der Server-IP.": ("Shows applications with an active TCP connection (browser, launcher, chat …).\nUDP-only games do not appear – use “Custom target” with the server IP instead.", "Показаны приложения с активным TCP-соединением (браузер, лаунчер, чат …).\nИгры только с UDP здесь не видны – используйте «Свой адрес» с IP сервера."),
+    "Tweaks  –  <span style='color:#2ecc71'>grün = an</span>, <span style='color:#e5484d'>rot = aus</span>": ("Tweaks  –  <span style='color:#2ecc71'>green = on</span>, <span style='color:#e5484d'>red = off</span>", "Твики  –  <span style='color:#2ecc71'>зелёный = вкл.</span>, <span style='color:#e5484d'>красный = выкл.</span>"),
+}
+
+
+# Ausführliche Erklärungen für die Hover-Tooltips der Tweak-Schalter: (Deutsch, English, Русский)
+DETAILS = {
+    "mouse_accel": {
+        "what": ("Schaltet die Windows-Zeigerbeschleunigung („Zeigerbeschleunigung verbessern“) ab. Der Zeiger bewegt sich dann bei gleicher Mausbewegung immer gleich weit – unabhängig von der Geschwindigkeit. Zielen wird gleichmäßiger und reproduzierbar.",
+                 "Turns off Windows pointer acceleration (“Enhance pointer precision”). The pointer then always moves the same distance for the same mouse movement, regardless of speed. Aiming becomes more consistent and repeatable.",
+                 "Отключает ускорение указателя Windows («Повышенная точность установки указателя»). Указатель всегда смещается на одно и то же расстояние при одинаковом движении мыши, независимо от скорости. Прицеливание становится стабильнее и предсказуемее."),
+        "tech": ("Registry HKCU\\Control Panel\\Mouse: MouseSpeed=0, MouseThreshold1=0, MouseThreshold2=0. Wird sofort übernommen (SystemParametersInfo).",
+                 "Registry HKCU\\Control Panel\\Mouse: MouseSpeed=0, MouseThreshold1=0, MouseThreshold2=0. Applied immediately (SystemParametersInfo).",
+                 "Реестр HKCU\\Control Panel\\Mouse: MouseSpeed=0, MouseThreshold1=0, MouseThreshold2=0. Применяется сразу (SystemParametersInfo)."),
+        "off": ("Stellt die gesicherten Originalwerte wieder her (Windows-Standard: 1 / 6 / 10).",
+                "Restores the saved original values (Windows default: 1 / 6 / 10).",
+                "Восстанавливает сохранённые исходные значения (по умолчанию в Windows: 1 / 6 / 10)."),
+    },
+    "kb_repeat": {
+        "what": ("Verkürzt die Wartezeit, bis sich eine gedrückt gehaltene Taste wiederholt, und stellt die Wiederholgeschwindigkeit auf das Maximum. Das ändert nicht die Hardware-Latenz der Tastatur, sondern nur das Wiederholverhalten.",
+                 "Shortens the delay before a held-down key starts repeating and sets the repeat rate to the maximum. This does not change the keyboard's hardware latency, only its repeat behavior.",
+                 "Сокращает задержку перед повтором удерживаемой клавиши и устанавливает максимальную скорость повтора. Это не меняет аппаратную задержку клавиатуры, а только поведение повтора."),
+        "tech": ("Registry HKCU\\Control Panel\\Keyboard: KeyboardDelay=0 (kürzeste Verzögerung), KeyboardSpeed=31 (schnellste Rate). Sofort aktiv.",
+                 "Registry HKCU\\Control Panel\\Keyboard: KeyboardDelay=0 (shortest delay), KeyboardSpeed=31 (fastest rate). Active immediately.",
+                 "Реестр HKCU\\Control Panel\\Keyboard: KeyboardDelay=0 (минимальная задержка), KeyboardSpeed=31 (максимальная скорость). Действует сразу."),
+        "off": ("Stellt die gesicherten Originalwerte wieder her (Standard: Verzögerung 1, Rate 31).",
+                "Restores the saved original values (default: delay 1, rate 31).",
+                "Восстанавливает сохранённые значения (по умолчанию: задержка 1, скорость 31)."),
+    },
+    "kb_popups": {
+        "what": ("Verhindert, dass Windows beim fünfmaligen Drücken von Shift (Einrasttasten) oder beim langen Halten von Shift (Filtertasten) ein Fenster einblendet. Solche Popups können ein laufendes Spiel unterbrechen oder minimieren.",
+                 "Prevents Windows from showing a dialog when you press Shift five times (Sticky Keys) or hold Shift for a long time (Filter Keys). Such popups can interrupt or minimize a running game.",
+                 "Не позволяет Windows показывать окно при пятикратном нажатии Shift (залипание клавиш) или долгом удержании Shift (фильтрация ввода). Такие окна могут прервать или свернуть запущенную игру."),
+        "tech": ("Registry HKCU\\Control Panel\\Accessibility\\StickyKeys: Flags=506 und …\\Keyboard Response: Flags=122 (Tastenkürzel deaktiviert).",
+                 "Registry HKCU\\Control Panel\\Accessibility\\StickyKeys: Flags=506 and …\\Keyboard Response: Flags=122 (hotkeys disabled).",
+                 "Реестр HKCU\\Control Panel\\Accessibility\\StickyKeys: Flags=506 и …\\Keyboard Response: Flags=122 (горячие клавиши отключены)."),
+        "off": ("Stellt die gesicherten Originalwerte wieder her (Standard: 510 / 126).",
+                "Restores the saved original values (default: 510 / 126).",
+                "Восстанавливает сохранённые значения (по умолчанию: 510 / 126)."),
+    },
+    "game_mode": {
+        "what": ("Aktiviert den Windows-Spielmodus. Windows gibt dem laufenden Spiel Vorrang und verhindert zum Beispiel, dass Windows-Update oder Treiberinstallationen währenddessen Ressourcen beanspruchen.",
+                 "Turns on Windows Game Mode. Windows gives the running game priority and, for example, keeps Windows Update or driver installations from using resources while you play.",
+                 "Включает игровой режим Windows. Windows отдаёт приоритет запущенной игре и, например, не даёт Центру обновления или установке драйверов занимать ресурсы во время игры."),
+        "tech": ("Registry HKCU\\Software\\Microsoft\\GameBar: AutoGameModeEnabled=1 und AllowAutoGameMode=1. Auf Windows 11 ist der Spielmodus meist schon standardmäßig an – dann ändert sich spürbar nichts.",
+                 "Registry HKCU\\Software\\Microsoft\\GameBar: AutoGameModeEnabled=1 and AllowAutoGameMode=1. On Windows 11 Game Mode is usually already on by default, so you may notice no change.",
+                 "Реестр HKCU\\Software\\Microsoft\\GameBar: AutoGameModeEnabled=1 и AllowAutoGameMode=1. В Windows 11 игровой режим обычно уже включён по умолчанию, поэтому изменений можно не заметить."),
+        "off": ("Entfernt den Wert bzw. stellt den gesicherten Originalwert wieder her.",
+                "Removes the value or restores the saved original value.",
+                "Удаляет значение или восстанавливает сохранённое исходное."),
+    },
+    "game_dvr": {
+        "what": ("Schaltet die Hintergrundaufnahme der Xbox Game Bar (Game DVR) aus. Diese Aufnahme kann im Hintergrund CPU, GPU und Festplatte belasten und Ruckler verursachen.",
+                 "Turns off background recording of the Xbox Game Bar (Game DVR). This recording can load the CPU, GPU and disk in the background and cause stutter.",
+                 "Отключает фоновую запись Xbox Game Bar (Game DVR). Эта запись может нагружать процессор, видеокарту и диск в фоне и вызывать подтормаживания."),
+        "tech": ("Registry HKCU\\System\\GameConfigStore: GameDVR_Enabled=0 und HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR: AppCaptureEnabled=0.",
+                 "Registry HKCU\\System\\GameConfigStore: GameDVR_Enabled=0 and HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR: AppCaptureEnabled=0.",
+                 "Реестр HKCU\\System\\GameConfigStore: GameDVR_Enabled=0 и HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR: AppCaptureEnabled=0."),
+        "off": ("Entfernt die Werte bzw. stellt die gesicherten Originalwerte wieder her (Aufnahme wieder möglich).",
+                "Removes the values or restores the saved originals (recording is possible again).",
+                "Удаляет значения или восстанавливает исходные (запись снова возможна)."),
+    },
+    "power": {
+        "what": ("Wechselt den Windows-Energieplan auf „Höchstleistung“. Der Prozessor taktet weniger herunter und reagiert schneller. Dafür steigen Stromverbrauch und Wärme – bei Laptops sinkt die Akkulaufzeit.",
+                 "Switches the Windows power plan to “High performance”. The processor throttles down less and responds faster. In return, power consumption and heat increase – on laptops, battery life drops.",
+                 "Переключает схему питания Windows на «Высокая производительность». Процессор реже снижает частоту и быстрее реагирует. Взамен растут энергопотребление и нагрев – у ноутбуков сокращается время работы от батареи."),
+        "tech": ("powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c. Gibt es den Plan nicht, wird er per powercfg /duplicatescheme angelegt.",
+                 "powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c. If the plan does not exist, it is created with powercfg /duplicatescheme.",
+                 "powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c. Если такой схемы нет, она создаётся командой powercfg /duplicatescheme."),
+        "off": ("Aktiviert wieder den vorherigen Energieplan (falls unbekannt: „Ausbalanciert“).",
+                "Re-activates the previous power plan (if unknown: “Balanced”).",
+                "Снова включает прежнюю схему питания (если она неизвестна: «Сбалансированная»)."),
+    },
+    "usb": {
+        "what": ("Verhindert, dass Windows USB-Geräte wie Maus, Tastatur oder Headset zum Stromsparen in den Ruhezustand schickt. So entfallen mögliche Aufwach-Verzögerungen und Aussetzer.",
+                 "Stops Windows from putting USB devices such as mouse, keyboard or headset into a sleep state to save power. This avoids possible wake-up delays and dropouts.",
+                 "Не позволяет Windows отправлять USB-устройства (мышь, клавиатуру, гарнитуру) в спящий режим ради экономии энергии. Так исключаются возможные задержки пробуждения и пропадания."),
+        "tech": ("powercfg /setacvalueindex und /setdcvalueindex SCHEME_CURRENT 2a737441-… 48e6b7a6-… 0 (USB selective suspend deaktiviert) für den aktiven Energieplan.",
+                 "powercfg /setacvalueindex and /setdcvalueindex SCHEME_CURRENT 2a737441-… 48e6b7a6-… 0 (USB selective suspend disabled) for the active power plan.",
+                 "powercfg /setacvalueindex и /setdcvalueindex SCHEME_CURRENT 2a737441-… 48e6b7a6-… 0 (USB selective suspend отключён) для активной схемы питания."),
+        "off": ("Setzt den Wert wieder auf 1 (Windows-Standard: aktiviert).",
+                "Sets the value back to 1 (Windows default: enabled).",
+                "Возвращает значение 1 (по умолчанию в Windows: включено)."),
+    },
+    "dx_flip": {
+        "what": ("Lässt Windows Fenster- und Borderless-Spiele (DirectX 10/11) im modernen Flip-Modell darstellen. Das kann in solchen Spielen die Eingabeverzögerung senken und Tearing verringern.",
+                 "Lets Windows present windowed and borderless games (DirectX 10/11) using the modern flip model. In such games this can reduce input delay and tearing.",
+                 "Заставляет Windows выводить оконные игры и игры без рамки (DirectX 10/11) через современную flip-модель. В таких играх это может снизить задержку ввода и разрывы кадров."),
+        "tech": ("Registry HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences, Wert DirectXUserGlobalSettings: SwapEffectUpgradeEnable=1; (vorhandene Einträge bleiben erhalten).",
+                 "Registry HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences, value DirectXUserGlobalSettings: SwapEffectUpgradeEnable=1; (existing entries are kept).",
+                 "Реестр HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences, значение DirectXUserGlobalSettings: SwapEffectUpgradeEnable=1; (существующие записи сохраняются)."),
+        "off": ("Stellt den gesicherten Originalwert wieder her bzw. entfernt nur diesen Eintrag.",
+                "Restores the saved original value or removes only this entry.",
+                "Восстанавливает сохранённое исходное значение или удаляет только эту запись."),
+    },
+    "timer_hidden": {
+        "what": ("Startet einen unsichtbaren Hintergrundprozess (ohne Fenster), der die Windows-Timer-Auflösung auf den besten Wert deines PCs setzt – meist 0,5 ms statt 15,6 ms. Das kann Zeitgenauigkeit und Frame-Pacing verbessern. Der Stromverbrauch steigt leicht.",
+                 "Starts an invisible background process (no window) that sets the Windows timer resolution to the best value your PC supports – usually 0.5 ms instead of 15.6 ms. This can improve timing accuracy and frame pacing. Power consumption rises slightly.",
+                 "Запускает невидимый фоновый процесс (без окна), который устанавливает для таймера Windows лучшее значение, поддерживаемое вашим ПК, – обычно 0,5 мс вместо 15,6 мс. Это может улучшить точность времени и равномерность кадров. Энергопотребление немного растёт."),
+        "tech": ("Der Prozess „TimeTaskTweak.exe --timer-res“ ruft NtSetTimerResolution auf und läuft weiter, auch wenn das Fenster geschlossen wird. Ab Windows 11 wird die Anforderung je nach Situation unter Umständen nicht beachtet – dann hilft zusätzlich „Hochauflösender System-Timer“.",
+                 "The process “TimeTaskTweak.exe --timer-res” calls NtSetTimerResolution and keeps running even if the window is closed. On Windows 11 the request may be ignored in some situations – in that case “High-resolution system timer” helps in addition.",
+                 "Процесс «TimeTaskTweak.exe --timer-res» вызывает NtSetTimerResolution и продолжает работать, даже если окно закрыто. В Windows 11 запрос в некоторых ситуациях может игнорироваться – тогда дополнительно помогает «Высокоточный системный таймер»."),
+        "off": ("Beendet den Hintergrundprozess; die Timer-Auflösung fällt auf den Standard zurück.",
+                "Ends the background process; the timer resolution falls back to the default.",
+                "Завершает фоновый процесс; разрешение таймера возвращается к значению по умолчанию."),
+    },
+    "ui_snappy": {
+        "what": ("Menüs öffnen sich ohne künstliche Wartezeit, und Fenster werden ohne Animation minimiert bzw. maximiert. Die Oberfläche wirkt flotter; die Spieleleistung wird dadurch nicht direkt beeinflusst.",
+                 "Menus open without the artificial delay and windows minimize/maximize without animation. The interface feels snappier; game performance is not directly affected.",
+                 "Меню открываются без искусственной задержки, а окна сворачиваются и разворачиваются без анимации. Интерфейс работает отзывчивее; на производительность игр это напрямую не влияет."),
+        "tech": ("Registry HKCU\\Control Panel\\Desktop: MenuShowDelay=0 und …\\WindowMetrics: MinAnimate=0. Wirkt erst nach Ab- und Anmeldung.",
+                 "Registry HKCU\\Control Panel\\Desktop: MenuShowDelay=0 and …\\WindowMetrics: MinAnimate=0. Takes effect after signing out and in again.",
+                 "Реестр HKCU\\Control Panel\\Desktop: MenuShowDelay=0 и …\\WindowMetrics: MinAnimate=0. Вступает в силу после выхода из системы и повторного входа."),
+        "off": ("Stellt die gesicherten Originalwerte wieder her (Standard: 400 ms / Animation an).",
+                "Restores the saved original values (default: 400 ms / animation on).",
+                "Восстанавливает сохранённые значения (по умолчанию: 400 мс / анимация включена)."),
+    },
+    "boot_timeout": {
+        "what": ("Verkürzt die Wartezeit im Windows-Bootmenü auf 3 Sekunden – dasselbe wie msconfig › Boot › Timeout. Spürbar ist das nur, wenn das Bootmenü angezeigt wird (z. B. bei mehreren Betriebssystemen).",
+                 "Shortens the wait time in the Windows boot menu to 3 seconds – the same as msconfig › Boot › Timeout. You only notice it if the boot menu is shown (e.g. with several operating systems).",
+                 "Сокращает время ожидания в меню загрузки Windows до 3 секунд – то же самое, что msconfig › Загрузка › Время ожидания. Заметно только если меню загрузки показывается (например, при нескольких операционных системах)."),
+        "tech": ("bcdedit /timeout 3 (Administrator nötig).",
+                 "bcdedit /timeout 3 (administrator required).",
+                 "bcdedit /timeout 3 (нужны права администратора)."),
+        "off": ("Setzt die ursprüngliche Wartezeit wieder (Standard: 30 Sekunden).",
+                "Restores the original wait time (default: 30 seconds).",
+                "Восстанавливает прежнее время ожидания (по умолчанию: 30 секунд)."),
+    },
+    "dyntick": {
+        "what": ("Schaltet den dynamischen Timer-Tick des Windows-Kernels ab. Der Kernel tickt dann gleichmäßig statt Strom zu sparen, was Timer-Schwankungen verringern kann. Die Wirkung ist je nach PC umstritten: Manche merken Verbesserungen, bei anderen wird es schlechter oder der Verbrauch steigt.",
+                 "Turns off the dynamic timer tick of the Windows kernel. The kernel then ticks evenly instead of saving power, which can reduce timer jitter. The effect is disputed and depends on the PC: some notice improvements, on others it gets worse or power use rises.",
+                 "Отключает динамический тик таймера ядра Windows. Ядро тикает равномерно вместо экономии энергии, что может уменьшить разброс таймера. Эффект спорный и зависит от ПК: у одних заметно улучшение, у других становится хуже или растёт энергопотребление."),
+        "tech": ("bcdedit /set disabledynamictick yes (Administrator und Neustart nötig).",
+                 "bcdedit /set disabledynamictick yes (administrator and restart required).",
+                 "bcdedit /set disabledynamictick yes (нужны права администратора и перезагрузка)."),
+        "off": ("Stellt den ursprünglichen Wert wieder her bzw. löscht den Eintrag (bcdedit /deletevalue).",
+                "Restores the original value or deletes the entry (bcdedit /deletevalue).",
+                "Восстанавливает исходное значение или удаляет запись (bcdedit /deletevalue)."),
+    },
+    "hags": {
+        "what": ("Aktiviert die hardwarebeschleunigte GPU-Planung: Die Grafikkarte verwaltet ihre Aufgabenwarteschlange selbst, statt dass die CPU das übernimmt. Je nach Spiel und GPU kann das die Latenz senken oder nichts ändern; Probleme sind selten.",
+                 "Turns on hardware-accelerated GPU scheduling: the graphics card manages its own task queue instead of the CPU doing it. Depending on game and GPU this can lower latency or change nothing; problems are rare.",
+                 "Включает аппаратное планирование GPU: видеокарта сама управляет своей очередью задач вместо процессора. В зависимости от игры и видеокарты это может снизить задержку или ничего не изменить; проблемы возникают редко."),
+        "tech": ("Registry HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers: HwSchMode=2 (Administrator und Neustart nötig; der Grafiktreiber muss es unterstützen).",
+                 "Registry HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers: HwSchMode=2 (administrator and restart required; the graphics driver must support it).",
+                 "Реестр HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers: HwSchMode=2 (нужны права администратора и перезагрузка; драйвер видеокарты должен это поддерживать)."),
+        "off": ("Stellt den gesicherten Originalwert wieder her bzw. entfernt den Eintrag.",
+                "Restores the saved original value or removes the entry.",
+                "Восстанавливает сохранённое исходное значение или удаляет запись."),
+    },
+    "mmcss": {
+        "what": ("Gibt Spielen im Windows-Multimedia-Scheduler mehr Priorität: Die Systemreaktion für Hintergrundaufgaben wird auf 0 % gesenkt, die Netzwerk-Drosselung abgeschaltet und die Aufgabe „Games“ erhält höhere CPU-/GPU-Priorität.",
+                 "Gives games more priority in the Windows multimedia scheduler: system responsiveness for background tasks is lowered to 0 %, network throttling is switched off and the “Games” task gets higher CPU/GPU priority.",
+                 "Повышает приоритет игр в мультимедийном планировщике Windows: отзывчивость системы для фоновых задач снижается до 0 %, сетевое ограничение отключается, а задача «Games» получает более высокий приоритет CPU/GPU."),
+        "tech": ("Registry HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile: SystemResponsiveness=0, NetworkThrottlingIndex=0xFFFFFFFF; unter …\\Tasks\\Games: GPU Priority=8, Priority=6, Scheduling Category=High, SFIO Priority=High (Administrator nötig).",
+                 "Registry HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile: SystemResponsiveness=0, NetworkThrottlingIndex=0xFFFFFFFF; under …\\Tasks\\Games: GPU Priority=8, Priority=6, Scheduling Category=High, SFIO Priority=High (administrator required).",
+                 "Реестр HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile: SystemResponsiveness=0, NetworkThrottlingIndex=0xFFFFFFFF; в …\\Tasks\\Games: GPU Priority=8, Priority=6, Scheduling Category=High, SFIO Priority=High (нужны права администратора)."),
+        "off": ("Stellt die gesicherten Originalwerte wieder her (Windows-Standard: 20 / 10 / 8 / 2 / Medium / Normal).",
+                "Restores the saved original values (Windows default: 20 / 10 / 8 / 2 / Medium / Normal).",
+                "Восстанавливает сохранённые значения (по умолчанию в Windows: 20 / 10 / 8 / 2 / Medium / Normal)."),
+    },
+    "timer_res": {
+        "what": ("Stellt das frühere Windows-Verhalten wieder her: Eine Timer-Auflösungs-Anforderung eines Programms gilt wieder für das gesamte System (und wird nicht ignoriert, wenn dessen Fenster verdeckt ist). Dadurch wirkt die 0,5-ms-Timer-Auflösung zuverlässiger.",
+                 "Restores the old Windows behavior in which a timer-resolution request from one program applies to the whole system (and is not ignored when its window is hidden). This makes the 0.5 ms timer resolution work more reliably.",
+                 "Возвращает прежнее поведение Windows, при котором запрос разрешения таймера от одной программы действует на всю систему (и не игнорируется, если её окно скрыто). Благодаря этому разрешение таймера 0,5 мс работает надёжнее."),
+        "tech": ("Registry HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel: GlobalTimerResolutionRequests=1 (Administrator und Neustart nötig).",
+                 "Registry HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel: GlobalTimerResolutionRequests=1 (administrator and restart required).",
+                 "Реестр HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel: GlobalTimerResolutionRequests=1 (нужны права администратора и перезагрузка)."),
+        "off": ("Entfernt den Eintrag (Windows-Standard).",
+                "Removes the entry (Windows default).",
+                "Удаляет запись (поведение Windows по умолчанию)."),
+    },
+    "nv_pstate": {
+        "what": ("Setzt in den globalen NVIDIA-3D-Einstellungen die Energieverwaltung auf „Maximale Leistung bevorzugen“: Die GPU taktet nicht mehr herunter, was Latenzspitzen durch Taktwechsel vermeidet. Dafür steigen Stromverbrauch und Wärme im Leerlauf.",
+                 "Sets the global NVIDIA 3D setting “Power management mode” to “Prefer maximum performance”: the GPU no longer clocks down, which avoids latency spikes caused by clock changes. In return, power use and heat at idle increase.",
+                 "Устанавливает в глобальных параметрах 3D NVIDIA «Режим управления электропитанием» в значение «Предпочтителен режим максимальной производительности»: видеокарта не снижает частоты, что исключает скачки задержки из-за смены частот. Взамен растут энергопотребление и нагрев в простое."),
+        "tech": ("NVIDIA-Treiberprofil (global) über NVAPI: Einstellung 0x1057EB71 (PREFERRED_PSTATE) = 1. Die Anzeige zeigt nur Änderungen aus diesem Programm.",
+                 "NVIDIA driver profile (global) via NVAPI: setting 0x1057EB71 (PREFERRED_PSTATE) = 1. The display only shows changes made by this program.",
+                 "Профиль драйвера NVIDIA (глобальный) через NVAPI: параметр 0x1057EB71 (PREFERRED_PSTATE) = 1. Индикатор показывает только изменения, сделанные этой программой."),
+        "off": ("Setzt die Einstellung auf den Treiber-Standard zurück.",
+                "Resets the setting to the driver default.",
+                "Сбрасывает параметр к значению драйвера по умолчанию."),
+    },
+    "nv_lowlat": {
+        "what": ("Aktiviert den NVIDIA-„Modus für niedrige Latenz“ (Ein): Der Treiber begrenzt die Zahl vorgerenderter Frames, wodurch die Eingabeverzögerung in Spielen ohne NVIDIA Reflex sinkt. Die FPS können minimal sinken.",
+                 "Turns on NVIDIA “Low Latency Mode” (On): the driver limits the number of pre-rendered frames, which lowers input delay in games without NVIDIA Reflex. FPS may drop slightly.",
+                 "Включает «Режим низкой задержки» NVIDIA (Вкл.): драйвер ограничивает число заранее отрисованных кадров, что снижает задержку ввода в играх без NVIDIA Reflex. FPS может немного снизиться."),
+        "tech": ("NVIDIA-Treiberprofil (global) über NVAPI: „Maximum Pre-Rendered Frames“ (0x007BA09E) = 1 – das entspricht technisch dem Modus „Ein“ – und zusätzlich 0x0005F543 = 1 (Anzeige in der NVIDIA-Systemsteuerung). Nimmt der Treiber den zweiten Wert nicht an, wirkt die Einstellung trotzdem, die Systemsteuerung zeigt dann aber evtl. weiter „Aus“. „Ultra“ lässt sich so nicht zuverlässig setzen – dafür die NVIDIA-Systemsteuerung nutzen. Die Anzeige hier zeigt nur Änderungen aus diesem Programm.",
+                 "NVIDIA driver profile (global) via NVAPI: “Maximum Pre-Rendered Frames” (0x007BA09E) = 1 – technically this is what mode “On” means – plus 0x0005F543 = 1 (the display in the NVIDIA Control Panel). If the driver rejects the second value, the setting still works, but the Control Panel may keep showing “Off”. “Ultra” cannot be set reliably this way – use the NVIDIA Control Panel for that. The indicator here only shows changes made by this program.",
+                 "Профиль драйвера NVIDIA (глобальный) через NVAPI: «Maximum Pre-Rendered Frames» (0x007BA09E) = 1 – технически это и есть режим «Вкл.» – плюс 0x0005F543 = 1 (отображение в панели управления NVIDIA). Если драйвер не принимает второе значение, настройка всё равно работает, но панель управления может по-прежнему показывать «Выкл.». «Ultra» таким способом надёжно не установить – используйте панель управления NVIDIA. Индикатор здесь показывает только изменения, сделанные этой программой."),
+        "off": ("Setzt die Einstellung auf den Treiber-Standard zurück.",
+                "Resets the setting to the driver default.",
+                "Сбрасывает параметр к значению драйвера по умолчанию."),
+    },
+}
+
+TR.update({
+    "Was passiert": ("What it does", "Что делает"),
+    "Technisch": ("Technical details", "Технические детали"),
+    "Ausschalten": ("Turning it off", "Если выключить"),
+    "Hinweise": ("Notes", "Примечания"),
+    "Braucht Administratorrechte (Programm als Administrator starten).": ("Needs administrator rights (start the program as administrator).", "Нужны права администратора (запустите программу от имени администратора)."),
+    "Wirkt erst nach Neustart bzw. Neuanmeldung.": ("Takes effect only after a restart or sign-in.", "Вступает в силу только после перезагрузки или повторного входа."),
+    "Wirkung je nach PC umstritten – ausprobieren und mit „Neu messen“ vergleichen.": ("Effect is disputed and depends on the PC – try it and compare using “Measure again”.", "Эффект спорный и зависит от ПК – попробуйте и сравните через «Измерить заново»."),
+    "Experimentell: bitte in der NVIDIA-Systemsteuerung prüfen, ob der Wert gesetzt wurde.": ("Experimental: please check in the NVIDIA Control Panel that the value was set.", "Экспериментально: проверьте в панели управления NVIDIA, что значение установлено."),
+})
+
+
+def _pick(triple):
+    return triple[{"de": 0, "en": 1, "ru": 2}[LANG]]
+
+
+TR.update({
+    "NVCP-Anzeige nicht gesetzt (NVAPI %d) – die Einstellung wirkt trotzdem.": ("NVCP display value not set (NVAPI %d) – the setting still takes effect.", "Значение для панели NVCP не установлено (NVAPI %d) – настройка всё равно действует."),
+})
+
+
+def tr(text):
+    """Übersetzt einen deutschen Text in die gewählte Sprache (Fallback: Deutsch)."""
+    if LANG == "de":
+        return text
+    pair = TR.get(text)
+    if not pair:
+        return text
+    return pair[0] if LANG == "en" else pair[1]
+
+
+def _conn_label(name, count):
+    if LANG == "ru":
+        return "%s  ·  соединений: %d" % (name, count)
+    if LANG == "en":
+        return "%s  ·  %d connection%s" % (name, count, "" if count == 1 else "s")
+    return "%s  ·  %d Verbindung%s" % (name, count, "" if count == 1 else "en")
+
+# ---------------------------------------------------------------------------
+# WinAPI-Grundlagen
+# ---------------------------------------------------------------------------
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+LRESULT = ctypes.c_ssize_t
+WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+
+
+class WNDCLASSW(ctypes.Structure):
+    _fields_ = [
+        ("style", wt.UINT), ("lpfnWndProc", WNDPROC),
+        ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int),
+        ("hInstance", wt.HINSTANCE), ("hIcon", wt.HICON),
+        ("hCursor", wt.HANDLE), ("hbrBackground", wt.HBRUSH),
+        ("lpszMenuName", wt.LPCWSTR), ("lpszClassName", wt.LPCWSTR),
+    ]
+
+
+user32.CreateWindowExW.argtypes = [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD,
+                                   ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                   wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID]
+user32.CreateWindowExW.restype = wt.HWND
+user32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.DefWindowProcW.restype = LRESULT
+user32.RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASSW)]
+user32.RegisterClassW.restype = wt.ATOM
+user32.GetMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT]
+user32.GetMessageW.restype = ctypes.c_int
+user32.PeekMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT, wt.UINT]
+user32.PeekMessageW.restype = wt.BOOL
+user32.TranslateMessage.argtypes = [ctypes.POINTER(wt.MSG)]
+user32.DispatchMessageW.argtypes = [ctypes.POINTER(wt.MSG)]
+user32.DispatchMessageW.restype = LRESULT
+user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.PostMessageW.restype = wt.BOOL
+user32.PostQuitMessage.argtypes = [ctypes.c_int]
+user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+user32.DestroyWindow.argtypes = [wt.HWND]
+user32.SystemParametersInfoW.argtypes = [wt.UINT, wt.UINT, ctypes.c_void_p, wt.UINT]
+user32.SystemParametersInfoW.restype = wt.BOOL
+kernel32.GetModuleHandleW.argtypes = [wt.LPCWSTR]
+kernel32.GetModuleHandleW.restype = wt.HINSTANCE
+
+WM_INPUT = 0x00FF
+WM_CLOSE = 0x0010
+WM_DESTROY = 0x0002
+RIDEV_INPUTSINK = 0x00000100
+RID_INPUT = 0x10000003
+WS_POPUP = 0x80000000
+
+
+class RAWINPUTDEVICE(ctypes.Structure):
+    _fields_ = [("usUsagePage", wt.USHORT), ("usUsage", wt.USHORT),
+                ("dwFlags", wt.DWORD), ("hwndTarget", wt.HWND)]
+
+
+class RAWINPUTHEADER(ctypes.Structure):
+    _fields_ = [("dwType", wt.DWORD), ("dwSize", wt.DWORD),
+                ("hDevice", wt.HANDLE), ("wParam", wt.WPARAM)]
+
+
+class RAWMOUSE(ctypes.Structure):
+    _fields_ = [("usFlags", wt.USHORT), ("ulButtons", wt.ULONG),
+                ("ulRawButtons", wt.ULONG), ("lLastX", wt.LONG),
+                ("lLastY", wt.LONG), ("ulExtraInformation", wt.ULONG)]
+
+
+class RAWKEYBOARD(ctypes.Structure):
+    _fields_ = [("MakeCode", wt.USHORT), ("Flags", wt.USHORT),
+                ("Reserved", wt.USHORT), ("VKey", wt.USHORT),
+                ("Message", wt.UINT), ("ExtraInformation", wt.ULONG)]
+
+
+class _RAWDATA(ctypes.Union):
+    _fields_ = [("mouse", RAWMOUSE), ("keyboard", RAWKEYBOARD)]
+
+
+class RAWINPUT(ctypes.Structure):
+    _fields_ = [("header", RAWINPUTHEADER), ("data", _RAWDATA)]
+
+
+user32.RegisterRawInputDevices.argtypes = [ctypes.POINTER(RAWINPUTDEVICE), wt.UINT, wt.UINT]
+user32.RegisterRawInputDevices.restype = wt.BOOL
+user32.GetRawInputData.argtypes = [ctypes.c_void_p, wt.UINT, ctypes.c_void_p,
+                                   ctypes.POINTER(wt.UINT), wt.UINT]
+user32.GetRawInputData.restype = wt.UINT
+
+
+# ---------------------------------------------------------------------------
+# Maus-/Tastatur-Messung (Raw Input)
+# ---------------------------------------------------------------------------
+class InputMonitor:
+    """Misst per Raw Input die Abstände zwischen Maus-Bewegungsberichten
+    (≈ Polling-Intervall) und zwischen Tastenereignissen."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.mouse = deque(maxlen=1000)   # (zeitstempel_ns, abstand_ms)
+        self.keys = deque(maxlen=300)    # Takt: Abstände < 20 ms (mehrere Tasten zugleich)
+        self.downs = deque(maxlen=300)   # Tipp-Abstände nur zwischen Tastendrücken
+        self._last_down = None
+        self._last = {}
+        self._last_mouse = None
+        self._last_key = None
+        self._hwnd = None
+        self._thread = None
+        self.error = None
+        self._buf = ctypes.create_string_buffer(512)
+        self._mask = (1 << (ctypes.sizeof(ctypes.c_void_p) * 8)) - 1
+        self._proc = WNDPROC(self._wndproc)
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        if self._hwnd:
+            user32.PostMessageW(self._hwnd, WM_CLOSE, 0, 0)
+
+    def reset(self):
+        with self.lock:
+            self.mouse.clear()
+            self.keys.clear()
+            self.downs.clear()
+            self._last_down = None
+            self._last_mouse = None
+            self._last_key = None
+            self._last = {}
+
+    def mouse_stat(self):
+        # gleitendes Fenster der letzten 1 s -> Anzeige aktualisiert sich laufend
+        return self._stat(self.mouse, 1.0, 5, "mouse")
+
+    def key_stat(self):
+        """Mit Takt-Daten (mehrere Tasten zugleich): echter Tastatur-Takt (kind='poll').
+        Sonst Abstand zwischen Einzel-Tastendrücken (kind='type')."""
+        r = self._stat(self.keys, 15.0, 2, "key")
+        if r and r[3]:
+            return r + ("poll",)
+        t = self._stat(self.downs, 6.0, 3, "down")
+        if t and (t[3] or not r):
+            return t + ("type",)
+        if r:
+            return r + ("poll",)
+        return t + ("type",) if t else None
+
+    def _stat(self, dq, window_s, min_n, key):
+        """(median_ms, Hz, Anzahl, live). live=False: keine neuen Daten, letzter Wert."""
+        cutoff = time.perf_counter_ns() - int(window_s * 1e9)
+        with self.lock:
+            data = [dt for (t, dt) in dq if t >= cutoff]
+        if len(data) >= min_n:
+            med = statistics.median(data)
+            res = (med, (1000.0 / med if med > 0 else 0.0), len(data), True)
+            self._last[key] = res
+            return res
+        last = self._last.get(key)
+        return (last[0], last[1], last[2], False) if last else None
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        if msg == WM_INPUT:
+            t = time.perf_counter_ns()
+            try:
+                self._on_input(lparam, t)
+            except Exception:
+                pass
+        elif msg == WM_DESTROY:
+            user32.PostQuitMessage(0)
+            return 0
+        return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    def _on_input(self, lparam, t):
+        size = wt.UINT(len(self._buf))
+        res = user32.GetRawInputData(ctypes.c_void_p(lparam & self._mask), RID_INPUT,
+                                     self._buf, ctypes.byref(size),
+                                     ctypes.sizeof(RAWINPUTHEADER))
+        if res == 0 or res == 0xFFFFFFFF:
+            return
+        ri = RAWINPUT.from_buffer(self._buf)
+        if ri.header.dwType == 0:  # Maus
+            m = ri.data.mouse
+            if m.lLastX or m.lLastY:
+                with self.lock:
+                    if self._last_mouse is not None:
+                        dt = (t - self._last_mouse) / 1e6
+                        if 0.05 < dt <= 50.0:
+                            self.mouse.append((t, dt))
+                    self._last_mouse = t
+        elif ri.header.dwType == 1:  # Tastatur
+            is_down = not (ri.data.keyboard.Flags & 1)
+            with self.lock:
+                if self._last_key is not None:
+                    dt = (t - self._last_key) / 1e6
+                    if 0.3 < dt <= 20.0:
+                        self.keys.append((t, dt))
+                self._last_key = t
+                if is_down:
+                    if self._last_down is not None:
+                        dt = (t - self._last_down) / 1e6
+                        if 20.0 < dt <= 2000.0:
+                            self.downs.append((t, dt))
+                    self._last_down = t
+
+    def _run(self):
+        try:
+            hinst = kernel32.GetModuleHandleW(None)
+            cls = "TTTRawInputWindow"
+            wc = WNDCLASSW()
+            wc.lpfnWndProc = self._proc
+            wc.hInstance = hinst
+            wc.lpszClassName = cls
+            user32.RegisterClassW(ctypes.byref(wc))
+            hwnd = user32.CreateWindowExW(0, cls, "TTT", WS_POPUP, 0, 0, 0, 0,
+                                          None, None, hinst, None)
+            if not hwnd:
+                raise OSError("Fenster konnte nicht erstellt werden")
+            self._hwnd = hwnd
+            devs = (RAWINPUTDEVICE * 2)()
+            devs[0] = RAWINPUTDEVICE(1, 2, RIDEV_INPUTSINK, hwnd)  # Maus
+            devs[1] = RAWINPUTDEVICE(1, 6, RIDEV_INPUTSINK, hwnd)  # Tastatur
+            if not user32.RegisterRawInputDevices(devs, 2, ctypes.sizeof(RAWINPUTDEVICE)):
+                raise OSError("Raw Input konnte nicht registriert werden")
+            msg = wt.MSG()
+            while True:
+                r = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                if r <= 0:
+                    break
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception as e:  # pragma: no cover
+            self.error = str(e)
+
+
+# ---------------------------------------------------------------------------
+# GPU-Messung (D3D11 per ctypes, läuft in eigenem Prozess -> App bleibt stabil)
+# ---------------------------------------------------------------------------
+class GUID(ctypes.Structure):
+    _fields_ = [("Data1", ctypes.c_uint32), ("Data2", ctypes.c_uint16),
+                ("Data3", ctypes.c_uint16), ("Data4", ctypes.c_ubyte * 8)]
+
+
+def make_guid(s):
+    return GUID.from_buffer_copy(uuid.UUID(s).bytes_le)
+
+
+class DXGI_RATIONAL(ctypes.Structure):
+    _fields_ = [("Numerator", ctypes.c_uint), ("Denominator", ctypes.c_uint)]
+
+
+class DXGI_MODE_DESC(ctypes.Structure):
+    _fields_ = [("Width", ctypes.c_uint), ("Height", ctypes.c_uint),
+                ("RefreshRate", DXGI_RATIONAL), ("Format", ctypes.c_uint),
+                ("ScanlineOrdering", ctypes.c_uint), ("Scaling", ctypes.c_uint)]
+
+
+class DXGI_SAMPLE_DESC(ctypes.Structure):
+    _fields_ = [("Count", ctypes.c_uint), ("Quality", ctypes.c_uint)]
+
+
+class DXGI_SWAP_CHAIN_DESC(ctypes.Structure):
+    _fields_ = [("BufferDesc", DXGI_MODE_DESC), ("SampleDesc", DXGI_SAMPLE_DESC),
+                ("BufferUsage", ctypes.c_uint), ("BufferCount", ctypes.c_uint),
+                ("OutputWindow", wt.HWND), ("Windowed", wt.BOOL),
+                ("SwapEffect", ctypes.c_uint), ("Flags", ctypes.c_uint)]
+
+
+def _vfunc(obj, index, restype, *argtypes):
+    """Holt Funktion `index` aus der vtable eines COM-Objekts."""
+    vtbl = ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p))[0]
+    addr = ctypes.cast(vtbl, ctypes.POINTER(ctypes.c_void_p))[index]
+    return ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(addr)
+
+
+def gpu_bench():
+    """Rendert eine Testszene (Clear + Present ohne VSync) und misst die Bildzeit."""
+    d3d = ctypes.WinDLL("d3d11")
+    d3d.D3D11CreateDeviceAndSwapChain.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
+        ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint,
+        ctypes.POINTER(DXGI_SWAP_CHAIN_DESC), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_uint),
+        ctypes.POINTER(ctypes.c_void_p)]
+    d3d.D3D11CreateDeviceAndSwapChain.restype = ctypes.c_long
+
+    hwnd = user32.CreateWindowExW(0x80 | 0x08000000, "STATIC", "TTT_GPU", WS_POPUP,
+                                  -32000, -32000, 1280, 720, None, None, None, None)
+    if not hwnd:
+        raise OSError("Testfenster fehlgeschlagen")
+    user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+
+    desc = DXGI_SWAP_CHAIN_DESC()
+    desc.BufferDesc.Width, desc.BufferDesc.Height = 1280, 720
+    desc.BufferDesc.Format = 87  # DXGI_FORMAT_B8G8R8A8_UNORM
+    desc.SampleDesc.Count = 1
+    desc.BufferUsage = 0x20  # RENDER_TARGET_OUTPUT
+    desc.BufferCount = 1
+    desc.OutputWindow = hwnd
+    desc.Windowed = 1
+    desc.SwapEffect = 0  # DISCARD
+
+    sc, dev, ctx = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    level = ctypes.c_uint()
+    hr = d3d.D3D11CreateDeviceAndSwapChain(None, 1, None, 0, None, 0, 7, ctypes.byref(desc),
+                                           ctypes.byref(sc), ctypes.byref(dev),
+                                           ctypes.byref(level), ctypes.byref(ctx))
+    if hr < 0 or not sc or not dev or not ctx:
+        raise OSError("D3D11 Gerät konnte nicht erstellt werden (0x%08X)" % (hr & 0xFFFFFFFF))
+
+    iid = make_guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")  # ID3D11Texture2D
+    tex = ctypes.c_void_p()
+    # IDXGISwapChain::GetBuffer = vtable 9, Present = vtable 8
+    hr = _vfunc(sc, 9, ctypes.c_long, ctypes.c_uint, ctypes.POINTER(GUID),
+                ctypes.POINTER(ctypes.c_void_p))(sc, 0, ctypes.byref(iid), ctypes.byref(tex))
+    if hr < 0:
+        raise OSError("GetBuffer fehlgeschlagen")
+    rtv = ctypes.c_void_p()
+    # ID3D11Device::CreateRenderTargetView = vtable 9
+    hr = _vfunc(dev, 9, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_void_p))(dev, tex, None, ctypes.byref(rtv))
+    if hr < 0:
+        raise OSError("CreateRenderTargetView fehlgeschlagen")
+    # ID3D11DeviceContext::OMSetRenderTargets = 33, ClearRenderTargetView = 50
+    _vfunc(ctx, 33, None, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p),
+           ctypes.c_void_p)(ctx, 1, ctypes.byref(rtv), None)
+    clear = _vfunc(ctx, 50, None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_float))
+    present = _vfunc(sc, 8, ctypes.c_long, ctypes.c_uint, ctypes.c_uint)
+
+    warmup, measure = 60, 300
+    stamps = []
+    msg = wt.MSG()
+    for i in range(warmup + measure):
+        color = (ctypes.c_float * 4)((i % 7) / 7.0, (i % 5) / 5.0, (i % 3) / 3.0, 1.0)
+        clear(ctx, rtv, color)
+        hr = present(sc, 0, 0)
+        if hr < 0:
+            raise OSError("Present fehlgeschlagen (0x%08X)" % (hr & 0xFFFFFFFF))
+        stamps.append(time.perf_counter_ns())
+        while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+
+    deltas = [(stamps[i + 1] - stamps[i]) / 1e6 for i in range(warmup, len(stamps) - 1)]
+    med = statistics.median(deltas)
+    return {"ok": True, "frame_ms": med, "fps": 1000.0 / med if med > 0 else 0.0}
+
+
+def gpu_bench_main(outfile):
+    try:
+        result = gpu_bench()
+    except Exception as e:
+        result = {"ok": False, "error": str(e)}
+    try:
+        with open(outfile, "w", encoding="utf-8") as f:
+            json.dump(result, f)
+    except Exception:
+        pass
+
+
+# --- NVIDIA-Treibereinstellungen (wie NVIDIA-Systemsteuerung > 3D-Einstellungen) ---
+NV_SETTINGS = [
+    ("NVIDIA: Energieverwaltung = Maximale Leistung bevorzugen", 0x1057EB71, 1),
+    ("NVIDIA: Maximale vorgerenderte Frames = 1", 0x007BA09E, 1),
+    ("NVIDIA: Modus für niedrige Latenz = Ein", 0x0005F543, 1),
+]
+
+
+class NVDRS_SETTING(ctypes.Structure):
+    _fields_ = [("version", ctypes.c_uint32), ("settingName", ctypes.c_uint16 * 2048),
+                ("settingId", ctypes.c_uint32), ("settingType", ctypes.c_uint32),
+                ("settingLocation", ctypes.c_uint32), ("isCurrentPredefined", ctypes.c_uint32),
+                ("isPredefinedValid", ctypes.c_uint32),
+                ("predefined", ctypes.c_ubyte * 4100), ("current", ctypes.c_ubyte * 4100)]
+
+
+def nvapi_run(mode, only=None):
+    """mode: 'apply' oder 'revert' (zurück auf Treiber-Standard)."""
+    try:
+        nv = ctypes.WinDLL("nvapi64.dll")
+    except OSError:
+        return {"ok": False, "error": "Keine NVIDIA-GPU bzw. kein NVIDIA-Treiber gefunden", "lines": []}
+    qi = nv.nvapi_QueryInterface
+    qi.restype = ctypes.c_void_p
+    qi.argtypes = [ctypes.c_uint]
+
+    def fn(fid, *argtypes):
+        addr = qi(fid)
+        if not addr:
+            raise OSError("NVAPI-Funktion 0x%08X nicht verfügbar" % fid)
+        return ctypes.CFUNCTYPE(ctypes.c_int, *argtypes)(addr)
+
+    def chk(code, what):
+        if code != 0:
+            raise OSError("%s fehlgeschlagen (NVAPI %d)" % (what, code))
+
+    vp = ctypes.c_void_p
+    chk(fn(0x0150E828)(), "Initialize")
+    session, profile = vp(), vp()
+    chk(fn(0x0694D52E, ctypes.POINTER(vp))(ctypes.byref(session)), "CreateSession")
+    lines = []
+    codes = {}
+    try:
+        chk(fn(0x375DBD6B, vp)(session), "LoadSettings")
+        chk(fn(0x617BFF9F, vp, ctypes.POINTER(vp))(session, ctypes.byref(profile)), "GlobalProfile")
+        set_setting = fn(0x577DD202, vp, vp, ctypes.POINTER(NVDRS_SETTING))
+        restore = fn(0x53F0381E, vp, vp, ctypes.c_uint32)
+        if ctypes.sizeof(NVDRS_SETTING) != 12320:
+            raise OSError("Interne Strukturgröße stimmt nicht")
+        for label, sid, value in NV_SETTINGS:
+            if only and sid not in only:
+                continue
+            if mode == "apply":
+                st = NVDRS_SETTING()
+                st.version = ctypes.sizeof(NVDRS_SETTING) | (1 << 16)
+                st.settingId = sid
+                st.settingType = 0          # DWORD
+                st.settingLocation = 0      # aktuelles Profil
+                st.current[0:4] = list(value.to_bytes(4, "little"))
+                code = set_setting(session, profile, ctypes.byref(st))
+            else:
+                code = restore(session, profile, sid)
+            codes["%X" % sid] = code
+            lines.append(("✔ " if code == 0 else "✘ ") + label + ("" if code == 0 else " (NVAPI %d)" % code))
+        chk(fn(0xFCBC7E14, vp)(session), "SaveSettings")
+        return {"ok": True, "lines": lines, "codes": codes}
+    finally:
+        try:
+            fn(0xDAD9CFF8, vp)(session)
+        except Exception:
+            pass
+
+
+def nvapi_main(mode, outfile, only=None):
+    try:
+        result = nvapi_run(mode, only)
+    except Exception as e:
+        result = {"ok": False, "error": str(e), "lines": []}
+    try:
+        with open(outfile, "w", encoding="utf-8") as f:
+            json.dump(result, f)
+    except Exception:
+        pass
+
+
+if __name__ == "__main__" and "--gpu-bench" in sys.argv:
+    gpu_bench_main(sys.argv[sys.argv.index("--gpu-bench") + 1])
+    sys.exit(0)
+if __name__ == "__main__" and "--nvapi" in sys.argv:
+    i = sys.argv.index("--nvapi")
+    only = [int(x, 16) for x in sys.argv[i + 3].split(",")] if len(sys.argv) > i + 3 else None
+    nvapi_main(sys.argv[i + 1], sys.argv[i + 2], only)
+    sys.exit(0)
+
+
+def run_nvapi(mode, ids=None):
+    """NVAPI in eigenem Unterprozess, damit ein Fehler die App nicht beendet."""
+    out = os.path.join(tempfile.gettempdir(), "ttt_nv_%d.json" % os.getpid())
+    cmd = [sys.executable] if FROZEN else [sys.executable, os.path.abspath(__file__)]
+    cmd += ["--nvapi", mode, out]
+    if ids:
+        cmd.append(",".join("%X" % i for i in ids))
+    try:
+        if os.path.exists(out):
+            os.remove(out)
+        subprocess.run(cmd, timeout=60, creationflags=CREATE_NO_WINDOW,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+        with open(out, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        return {"ok": False, "error": "NVIDIA-Teil nicht ausgeführt: %s" % e, "lines": []}
+    finally:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+
+
+def run_gpu_bench():
+    """Startet die GPU-Messung als Unterprozess und liest das Ergebnis."""
+    out = os.path.join(tempfile.gettempdir(), "ttt_gpu_%d.json" % os.getpid())
+    cmd = [sys.executable] if FROZEN else [sys.executable, os.path.abspath(__file__)]
+    cmd += ["--gpu-bench", out]
+    try:
+        if os.path.exists(out):
+            os.remove(out)
+        subprocess.run(cmd, timeout=60, creationflags=CREATE_NO_WINDOW,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+        with open(out, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    finally:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+
+
+def detect_gpu_name():
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             "(Get-CimInstance Win32_VideoController).Name -join '|'"],
+            capture_output=True, text=True, errors="replace", timeout=25,
+            creationflags=CREATE_NO_WINDOW)
+        names = [n.strip() for n in r.stdout.strip().split("|") if n.strip()]
+    except Exception:
+        names = []
+    if not names:
+        return tr("Unbekannte GPU")
+    for key in ("nvidia", "geforce", "rtx", "gtx", "radeon", "amd", "arc"):
+        for n in names:
+            if key in n.lower():
+                return n
+    return names[0]
+
+
+# ---------------------------------------------------------------------------
+# V2: Latenz-Tweaks – jeder Tweak einzeln schaltbar (mit Sicherung)
+# ---------------------------------------------------------------------------
+HIVES = {"HKCU": winreg.HKEY_CURRENT_USER, "HKLM": winreg.HKEY_LOCAL_MACHINE}
+HIGH_PERF = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
+BALANCED = "381b4222-f694-41f0-9685-ff5bb260df2e"
+SUB_USB = "2a737441-1930-4402-8d77-b2bebba308a3"
+USB_SUSPEND = "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"
+GUID_RE = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+SZ, DW = winreg.REG_SZ, winreg.REG_DWORD
+BK_LOCK = threading.Lock()
+
+
+def is_admin():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def nvidia_present():
+    return os.path.exists(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                       "System32", "nvapi64.dll"))
+
+
+def reg_get(hive, path, name):
+    try:
+        with winreg.OpenKey(HIVES[hive], path, 0, winreg.KEY_READ) as k:
+            return winreg.QueryValueEx(k, name)
+    except OSError:
+        return None
+
+
+def reg_set(hive, path, name, value, typ):
+    with winreg.CreateKeyEx(HIVES[hive], path, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, name, 0, typ, value)
+
+
+def reg_del(hive, path, name):
+    try:
+        with winreg.OpenKey(HIVES[hive], path, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, name)
+    except OSError:
+        pass
+
+
+def load_backup():
+    try:
+        with open(BACKUP_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_backup(bk):
+    os.makedirs(APP_DIR, exist_ok=True)
+    with open(BACKUP_FILE, "w", encoding="utf-8") as f:
+        json.dump(bk, f, indent=1)
+
+
+def _pc(*args):
+    return subprocess.run(["powercfg", *args], capture_output=True, text=True,
+                          errors="replace", creationflags=CREATE_NO_WINDOW)
+
+
+def _bcd(*args):
+    return subprocess.run(["bcdedit", *args], capture_output=True, text=True,
+                          errors="replace", creationflags=CREATE_NO_WINDOW)
+
+
+def active_scheme():
+    m = GUID_RE.search(_pc("/getactivescheme").stdout)
+    return m.group(0).lower() if m else None
+
+
+def _to_int(v, default):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def live_apply_from_registry():
+    """Übernimmt Maus-/Tastatureinstellungen sofort, ohne Neuanmeldung."""
+    def val(path, name, default):
+        r = reg_get("HKCU", path, name)
+        return _to_int(r[0] if r else None, default)
+
+    mouse = (ctypes.c_int * 3)(val(r"Control Panel\Mouse", "MouseThreshold1", 6),
+                               val(r"Control Panel\Mouse", "MouseThreshold2", 10),
+                               val(r"Control Panel\Mouse", "MouseSpeed", 1))
+    user32.SystemParametersInfoW(0x0004, 0, mouse, 2)   # SPI_SETMOUSE
+    user32.SystemParametersInfoW(0x0017, val(r"Control Panel\Keyboard", "KeyboardDelay", 1), None, 2)
+    user32.SystemParametersInfoW(0x000B, val(r"Control Panel\Keyboard", "KeyboardSpeed", 31), None, 2)
+
+
+def _bk_save(bk, hive, path, name):
+    regs = bk.setdefault("reg", {})
+    key = "|".join((hive, path, name))
+    if key not in regs:  # Original nur einmal sichern
+        cur = reg_get(hive, path, name)
+        regs[key] = {"existed": cur is not None,
+                     "value": cur[0] if cur else None,
+                     "type": cur[1] if cur else None}
+
+
+def _bk_restore(bk, hive, path, name, typ, default):
+    key = "|".join((hive, path, name))
+    info = bk.get("reg", {}).pop(key, None)
+    if info is not None:
+        if info["existed"]:
+            reg_set(hive, path, name, info["value"], info["type"])
+        else:
+            reg_del(hive, path, name)
+    elif default is None:
+        reg_del(hive, path, name)
+    else:
+        reg_set(hive, path, name, default, typ)
+
+
+class Tweak:
+    def __init__(self, tid, title, desc, group, admin=False, restart=False, controversial=False):
+        self.tid, self.title, self.desc, self.group = tid, tr(title), tr(desc), group
+        self.admin, self.restart, self.controversial = admin, restart, controversial
+
+    def unavailable_reason(self):
+        if self.admin and not is_admin():
+            return tr("Admin nötig")
+        return None
+
+    def is_on(self, bk):
+        return None
+
+    def apply(self, bk):
+        raise NotImplementedError
+
+    def revert(self, bk):
+        raise NotImplementedError
+
+
+class RegTweak(Tweak):
+    """entries: (hive, pfad, name, typ, zielwert, windows-standard oder None=löschen)"""
+
+    def __init__(self, tid, title, desc, group, entries, live=False, **flags):
+        super().__init__(tid, title, desc, group, **flags)
+        self.entries = entries
+        self.live = live
+
+    def is_on(self, bk):
+        for hive, path, name, _typ, value, _default in self.entries:
+            cur = reg_get(hive, path, name)
+            if cur is None or cur[0] != value:
+                return False
+        return True
+
+    def apply(self, bk):
+        for hive, path, name, typ, value, _default in self.entries:
+            _bk_save(bk, hive, path, name)
+            reg_set(hive, path, name, value, typ)
+        if self.live:
+            live_apply_from_registry()
+        return True, ""
+
+    def revert(self, bk):
+        for hive, path, name, typ, _value, default in self.entries:
+            _bk_restore(bk, hive, path, name, typ, default)
+        if self.live:
+            live_apply_from_registry()
+        return True, ""
+
+
+DX_PATH = r"Software\Microsoft\DirectX\UserGpuPreferences"
+DX_NAME = "DirectXUserGlobalSettings"
+
+
+def _dx_parse(s):
+    parts = {}
+    for p in (s or "").split(";"):
+        if "=" in p:
+            k, v = p.split("=", 1)
+            parts[k] = v
+    return parts
+
+
+class DxTweak(Tweak):
+    def is_on(self, bk):
+        cur = reg_get("HKCU", DX_PATH, DX_NAME)
+        return _dx_parse(cur[0] if cur else "").get("SwapEffectUpgradeEnable") == "1"
+
+    def apply(self, bk):
+        cur = reg_get("HKCU", DX_PATH, DX_NAME)
+        parts = _dx_parse(cur[0] if cur else "")
+        _bk_save(bk, "HKCU", DX_PATH, DX_NAME)
+        parts["SwapEffectUpgradeEnable"] = "1"
+        reg_set("HKCU", DX_PATH, DX_NAME, "".join("%s=%s;" % kv for kv in parts.items()), SZ)
+        return True, ""
+
+    def revert(self, bk):
+        key = "|".join(("HKCU", DX_PATH, DX_NAME))
+        if key in bk.get("reg", {}):
+            _bk_restore(bk, "HKCU", DX_PATH, DX_NAME, SZ, None)
+        else:
+            cur = reg_get("HKCU", DX_PATH, DX_NAME)
+            parts = _dx_parse(cur[0] if cur else "")
+            parts.pop("SwapEffectUpgradeEnable", None)
+            if parts:
+                reg_set("HKCU", DX_PATH, DX_NAME, "".join("%s=%s;" % kv for kv in parts.items()), SZ)
+            else:
+                reg_del("HKCU", DX_PATH, DX_NAME)
+        return True, ""
+
+
+class PowerPlanTweak(Tweak):
+    def is_on(self, bk):
+        return active_scheme() in (HIGH_PERF, bk.get("power_new"))
+
+    def apply(self, bk):
+        cur = active_scheme()
+        if cur and cur not in (HIGH_PERF, bk.get("power_new")):
+            bk["power_orig"] = cur
+        if cur in (HIGH_PERF, bk.get("power_new")):
+            return True, ""
+        r = _pc("/setactive", HIGH_PERF)
+        if r.returncode != 0:
+            m = GUID_RE.search(_pc("/duplicatescheme", HIGH_PERF).stdout)
+            if m:
+                bk["power_new"] = m.group(0).lower()
+                r = _pc("/setactive", bk["power_new"])
+        if r.returncode != 0:
+            return False, tr("Höchstleistung auf diesem PC nicht verfügbar")
+        return True, ""
+
+    def revert(self, bk):
+        orig = bk.pop("power_orig", None) or BALANCED
+        r = _pc("/setactive", orig)
+        if r.returncode != 0:
+            r = _pc("/setactive", BALANCED)
+        return (r.returncode == 0), ("" if r.returncode == 0 else tr("Energieplan nicht umschaltbar"))
+
+
+class UsbTweak(Tweak):
+    def is_on(self, bk):
+        return bool(bk.get("usb_changed"))
+
+    def _set(self, value):
+        r1 = _pc("/setacvalueindex", "SCHEME_CURRENT", SUB_USB, USB_SUSPEND, value)
+        r2 = _pc("/setdcvalueindex", "SCHEME_CURRENT", SUB_USB, USB_SUSPEND, value)
+        _pc("/setactive", "SCHEME_CURRENT")
+        return r1.returncode == 0 and r2.returncode == 0
+
+    def apply(self, bk):
+        if not self._set("0"):
+            return False, tr("USB-Einstellung nicht änderbar")
+        bk["usb_changed"] = True
+        return True, ""
+
+    def revert(self, bk):
+        ok = self._set("1")
+        bk.pop("usb_changed", None)
+        return ok, ("" if ok else tr("USB-Einstellung nicht änderbar"))
+
+
+class BcdDynTickTweak(Tweak):
+    def is_on(self, bk):
+        if not is_admin():
+            return None
+        m = re.search(r"disabledynamictick\s+(\w+)", _bcd("/enum", "{current}").stdout, re.I)
+        return bool(m and m.group(1).lower() in ("yes", "true", "ja"))
+
+    def apply(self, bk):
+        if "bcd_dyntick" not in bk:
+            m = re.search(r"disabledynamictick\s+(\w+)", _bcd("/enum", "{current}").stdout, re.I)
+            bk["bcd_dyntick"] = m.group(1).lower() if m else ""
+        r = _bcd("/set", "disabledynamictick", "yes")
+        return r.returncode == 0, ("" if r.returncode == 0 else tr("bcdedit fehlgeschlagen"))
+
+    def revert(self, bk):
+        orig = bk.pop("bcd_dyntick", "")
+        if orig:
+            r = _bcd("/set", "disabledynamictick", "yes" if orig in ("yes", "true", "ja") else "no")
+        else:
+            r = _bcd("/deletevalue", "disabledynamictick")
+        return r.returncode == 0, ("" if r.returncode == 0 else tr("bcdedit fehlgeschlagen"))
+
+
+class BcdTimeoutTweak(Tweak):
+    def is_on(self, bk):
+        if not is_admin():
+            return None
+        m = re.search(r"timeout\s+(\d+)", _bcd("/enum", "{bootmgr}").stdout, re.I)
+        return bool(m and int(m.group(1)) <= 3)
+
+    def apply(self, bk):
+        if "bcd_timeout" not in bk:
+            m = re.search(r"timeout\s+(\d+)", _bcd("/enum", "{bootmgr}").stdout, re.I)
+            bk["bcd_timeout"] = m.group(1) if m else "30"
+        r = _bcd("/timeout", "3")
+        return r.returncode == 0, ("" if r.returncode == 0 else tr("bcdedit fehlgeschlagen"))
+
+    def revert(self, bk):
+        r = _bcd("/timeout", bk.pop("bcd_timeout", "30"))
+        return r.returncode == 0, ("" if r.returncode == 0 else tr("bcdedit fehlgeschlagen"))
+
+
+class NvTweak(Tweak):
+    def __init__(self, tid, title, desc, group, setting_id, extra_ids=(), rev=1, **flags):
+        super().__init__(tid, title, desc, group, **flags)
+        self.setting_id = setting_id        # muss gelingen
+        self.extra_ids = tuple(extra_ids)   # darf scheitern (z. B. reine Anzeige der Systemsteuerung)
+        self.rev = rev                      # neue Version -> alte Markierung ungültig
+
+    def unavailable_reason(self):
+        return None if nvidia_present() else tr("keine NVIDIA")
+
+    def is_on(self, bk):
+        return bk.get("nv_" + self.tid) == self.rev
+
+    def _run(self, mode):
+        res = run_nvapi(mode, [self.setting_id, *self.extra_ids])
+        codes = res.get("codes") or {}
+        primary = codes.get("%X" % self.setting_id)
+        ok = bool(res.get("ok") and primary == 0)
+        if not ok:
+            lines = res.get("lines", [])
+            bad = [ln for ln in lines if ln.startswith("✘")]
+            return False, (bad[0] if bad else res.get("error", tr("unbekannter Fehler")))
+        for sid in self.extra_ids:
+            code = codes.get("%X" % sid)
+            if code not in (0, None):
+                return True, tr("NVCP-Anzeige nicht gesetzt (NVAPI %d) – die Einstellung wirkt trotzdem.") % code
+        return True, ""
+
+    def apply(self, bk):
+        ok, msg = self._run("apply")
+        if ok:
+            bk["nv_" + self.tid] = self.rev
+        return ok, msg
+
+    def revert(self, bk):
+        ok, msg = self._run("revert")
+        if ok:
+            bk.pop("nv_" + self.tid, None)
+        return ok, msg
+
+
+def _timer_ms():
+    """Aktuelle System-Timer-Auflösung in ms (None bei Fehler)."""
+    try:
+        nt = ctypes.WinDLL("ntdll")
+        mn, mx, cur = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_ulong()
+        if nt.NtQueryTimerResolution(ctypes.byref(mn), ctypes.byref(mx), ctypes.byref(cur)) != 0:
+            return None
+        return cur.value / 10000.0
+    except Exception:
+        return None
+
+
+def timer_helper_main():
+    """Unsichtbarer Hintergrundprozess (kein Fenster): hält die Timer-Auflösung
+    auf dem besten verfügbaren Wert, meist 0,5 ms – wie das Tool TimerResolution."""
+    nt = ctypes.WinDLL("ntdll")
+    mn, mx, cur = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_ulong()
+    nt.NtQueryTimerResolution(ctypes.byref(mn), ctypes.byref(mx), ctypes.byref(cur))
+    nt.NtSetTimerResolution(mx.value or 5000, True, ctypes.byref(cur))
+    while True:
+        time.sleep(3600)
+
+
+def _our_pid_alive(pid):
+    try:
+        r = subprocess.run(["tasklist", "/FI", "PID eq %d" % int(pid), "/FO", "CSV", "/NH"],
+                           capture_output=True, text=True, errors="replace",
+                           creationflags=CREATE_NO_WINDOW)
+        first = r.stdout.strip().split(",")[0].strip('"').lower()
+        return first.startswith(("timetasktweak", "python"))
+    except Exception:
+        return False
+
+
+class TimerResTweak(Tweak):
+    """Startet/stoppt den versteckten Timer-Auflösungs-Prozess."""
+
+    def is_on(self, bk):
+        pid = bk.get("timer_pid")
+        return bool(pid and _our_pid_alive(pid))
+
+    def apply(self, bk):
+        if self.is_on(bk):
+            return True, ""
+        cmd = ([sys.executable] if FROZEN else [sys.executable, os.path.abspath(__file__)])
+        cmd += ["--timer-res"]
+        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+        p = subprocess.Popen(cmd, env=env, creationflags=CREATE_NO_WINDOW | 0x00000200,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, close_fds=True)
+        time.sleep(1.5)
+        if p.poll() is not None:
+            return False, tr("Hintergrundprozess konnte nicht starten")
+        bk["timer_pid"] = p.pid
+        ms = _timer_ms()
+        return True, (tr("System-Timer jetzt %.2f ms") % ms) if ms else ""
+
+    def revert(self, bk):
+        pid = bk.pop("timer_pid", None)
+        if pid:
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                           capture_output=True, creationflags=CREATE_NO_WINDOW)
+        return True, ""
+
+
+G_INPUT = "Maus & Tastatur"
+G_WIN = "Windows & Gaming"
+G_BOOT = "msconfig / Boot (Admin)"
+G_SYS = "System-Scheduler (Admin)"
+G_NV = "NVIDIA-Systemsteuerung"
+TWEAK_GROUPS = [G_INPUT, G_WIN, G_BOOT, G_SYS, G_NV]
+
+_MOUSE, _KB, _ACC = r"Control Panel\Mouse", r"Control Panel\Keyboard", r"Control Panel\Accessibility"
+_MM = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
+
+TWEAKS = [
+    RegTweak("mouse_accel", "Mausbeschleunigung aus", "Zeigerbeschleunigung aus: 1:1-Mausbewegung",
+             G_INPUT, live=True, entries=[
+                 ("HKCU", _MOUSE, "MouseSpeed", SZ, "0", "1"),
+                 ("HKCU", _MOUSE, "MouseThreshold1", SZ, "0", "6"),
+                 ("HKCU", _MOUSE, "MouseThreshold2", SZ, "0", "10")]),
+    RegTweak("kb_repeat", "Schnelle Tastenwiederholung", "Kürzeste Verzögerung, höchste Wiederholrate",
+             G_INPUT, live=True, entries=[
+                 ("HKCU", _KB, "KeyboardDelay", SZ, "0", "1"),
+                 ("HKCU", _KB, "KeyboardSpeed", SZ, "31", "31")]),
+    RegTweak("kb_popups", "Einrast-/Filtertasten-Popups aus", "Kein Popup mehr bei 5× Shift oder Shift gedrückt halten",
+             G_INPUT, entries=[
+                 ("HKCU", _ACC + r"\StickyKeys", "Flags", SZ, "506", "510"),
+                 ("HKCU", _ACC + r"\Keyboard Response", "Flags", SZ, "122", "126")]),
+    RegTweak("game_mode", "Windows-Spielmodus an", "Spiele bekommen Vorrang vor Hintergrundaufgaben",
+             G_WIN, entries=[("HKCU", r"Software\Microsoft\GameBar", "AutoGameModeEnabled", DW, 1, None),
+                      ("HKCU", r"Software\Microsoft\GameBar", "AllowAutoGameMode", DW, 1, None)]),
+    RegTweak("game_dvr", "Game-DVR / Hintergrundaufnahme aus", "Keine Hintergrundaufnahme der Xbox Game Bar",
+             G_WIN, entries=[
+                 ("HKCU", r"System\GameConfigStore", "GameDVR_Enabled", DW, 0, None),
+                 ("HKCU", r"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", DW, 0, None)]),
+    PowerPlanTweak("power", "Energieplan Höchstleistung", "Kein Takt-Drosseln durch Windows", G_WIN),
+    UsbTweak("usb", "USB-Energiesparen aus", "Maus/Tastatur gehen nie in den USB-Ruhezustand", G_WIN),
+    DxTweak("dx_flip", "DirectX Flip-Modell (Fensterspiele)", "Weniger Latenz in Fenster-/Borderless-Spielen", G_WIN),
+    TimerResTweak("timer_hidden", "Timer-Auflösung 0,5 ms (TimerResolution, versteckt)",
+                  "Unsichtbarer Hintergrundprozess, läuft auch nach Schließen des Fensters weiter", G_WIN),
+    RegTweak("ui_snappy", "Menüs & Fenster ohne Verzögerung", "Menü-Verzögerung 0 ms, Fenster-Animation aus (nach Neuanmeldung)",
+             G_WIN, restart=True, entries=[
+                 ("HKCU", r"Control Panel\Desktop", "MenuShowDelay", SZ, "0", "400"),
+                 ("HKCU", r"Control Panel\Desktop\WindowMetrics", "MinAnimate", SZ, "0", "1")]),
+    BcdTimeoutTweak("boot_timeout", "Boot-Wartezeit 3 s", "Wie msconfig › Boot › Timeout", G_BOOT, admin=True),
+    BcdDynTickTweak("dyntick", "Dynamischer Timer-Tick aus", "bcdedit disabledynamictick – Wirkung je nach PC umstritten",
+                    G_BOOT, admin=True, restart=True, controversial=True),
+    RegTweak("hags", "GPU-Hardwareplanung (HAGS)", "Hardware-accelerated GPU Scheduling an", G_SYS,
+             admin=True, restart=True,
+             entries=[("HKLM", r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", DW, 2, None)]),
+    RegTweak("mmcss", "Multimedia-Scheduler für Spiele", "Systemreaktion 0, keine Netzwerk-Drosselung, Spiele-Priorität hoch",
+             G_SYS, admin=True, entries=[
+                 ("HKLM", _MM, "SystemResponsiveness", DW, 0, 20),
+                 ("HKLM", _MM, "NetworkThrottlingIndex", DW, 0xFFFFFFFF, 10),
+                 ("HKLM", _MM + r"\Tasks\Games", "GPU Priority", DW, 8, 8),
+                 ("HKLM", _MM + r"\Tasks\Games", "Priority", DW, 6, 2),
+                 ("HKLM", _MM + r"\Tasks\Games", "Scheduling Category", SZ, "High", "Medium"),
+                 ("HKLM", _MM + r"\Tasks\Games", "SFIO Priority", SZ, "High", "Normal")]),
+    RegTweak("timer_res", "Hochauflösender System-Timer", "Timer-Auflösung 0,5 ms (GlobalTimerResolutionRequests)",
+             G_SYS, admin=True, restart=True,
+             entries=[("HKLM", r"SYSTEM\CurrentControlSet\Control\Session Manager\kernel",
+                       "GlobalTimerResolutionRequests", DW, 1, None)]),
+    NvTweak("nv_pstate", "Maximale Leistung bevorzugen", "3D-Einstellungen › Energieverwaltung (nur Änderungen aus diesem Programm werden angezeigt)",
+            G_NV, 0x1057EB71),
+    NvTweak("nv_lowlat", "Modus für niedrige Latenz: Ein", "3D-Einstellungen › Low Latency Mode (nur Änderungen aus diesem Programm werden angezeigt)",
+            G_NV, 0x007BA09E, extra_ids=(0x0005F543,), rev=2),
+]
+
+
+def get_states():
+    """tid -> True/False/None (None = nicht verfügbar/unbekannt)"""
+    with BK_LOCK:
+        bk = load_backup()
+        states = {}
+        for t in TWEAKS:
+            if t.unavailable_reason():
+                states[t.tid] = None
+                continue
+            try:
+                states[t.tid] = t.is_on(bk)
+            except Exception:
+                states[t.tid] = None
+        return states
+
+
+def set_tweak(t, on):
+    with BK_LOCK:
+        bk = load_backup()
+        try:
+            ok, msg = t.apply(bk) if on else t.revert(bk)
+        except Exception as e:
+            ok, msg = False, str(e)
+        save_backup(bk)
+        return ok, msg
+
+
+def revert_all_cli():
+    """Wird vom Deinstaller aufgerufen: schaltet alle aktiven Tweaks aus (ohne Fenster)."""
+    for t in TWEAKS:
+        if t.unavailable_reason():
+            continue
+        try:
+            with BK_LOCK:
+                active = t.is_on(load_backup())
+        except Exception:
+            continue
+        if active:
+            set_tweak(t, False)
+
+
+if __name__ == "__main__" and "--revert-all" in sys.argv:
+    revert_all_cli()
+    sys.exit(0)
+if __name__ == "__main__" and "--timer-res" in sys.argv:
+    timer_helper_main()
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------------------
+# Internet-Latenz (Ping) – für eine ausgewählte Anwendung
+# ---------------------------------------------------------------------------
+_PROC_CACHE = {}
+
+
+def _proc_name(pid):
+    now = time.time()
+    hit = _PROC_CACHE.get(pid)
+    if hit and now - hit[1] < 30:
+        return hit[0]
+    name = ""
+    try:
+        k = kernel32
+        k.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+        k.OpenProcess.restype = wt.HANDLE
+        k.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
+        k.QueryFullProcessImageNameW.restype = wt.BOOL
+        k.CloseHandle.argtypes = [wt.HANDLE]
+        h = k.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if h:
+            buf = ctypes.create_unicode_buffer(520)
+            size = wt.DWORD(520)
+            if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                name = os.path.basename(buf.value)
+            k.CloseHandle(h)
+    except Exception:
+        pass
+    _PROC_CACHE[pid] = (name, now)
+    return name
+
+
+def _parse_tcp_rows(raw, af):
+    """Zerlegt die Tabelle von GetExtendedTcpTable -> [(zustand, ziel_ip, ziel_port, pid)]."""
+    rows = []
+    if len(raw) < 4:
+        return rows
+    n = struct.unpack_from("<I", raw, 0)[0]
+    size = 24 if af == 2 else 56
+    off = 4
+    for _ in range(n):
+        if off + size > len(raw):
+            break
+        if af == 2:
+            state, _la, _lp, ra, rp, pid = struct.unpack_from("<6I", raw, off)
+            ip = socket.inet_ntoa(struct.pack("<L", ra))
+        else:
+            ip = socket.inet_ntop(socket.AF_INET6, bytes(raw[off + 24:off + 40]))
+            _sc, rp, state, pid = struct.unpack_from("<4I", raw, off + 40)
+        off += size
+        rows.append((state, ip, socket.ntohs(rp & 0xFFFF), pid))
+    return rows
+
+
+def list_connections():
+    """[(prozessname, ip, port, ipv6)] aller aktiven TCP-Verbindungen zu öffentlichen Zielen."""
+    out = []
+    try:
+        iph = ctypes.WinDLL("iphlpapi")
+        iph.GetExtendedTcpTable.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong),
+                                            ctypes.c_int, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        iph.GetExtendedTcpTable.restype = ctypes.c_ulong
+    except OSError:
+        return out
+    for af in (2, 23):                                   # IPv4, IPv6
+        size = ctypes.c_ulong(0)
+        iph.GetExtendedTcpTable(None, ctypes.byref(size), 0, af, 5, 0)   # 5 = OWNER_PID_ALL
+        size.value += 8192
+        buf = ctypes.create_string_buffer(size.value)
+        if iph.GetExtendedTcpTable(buf, ctypes.byref(size), 0, af, 5, 0) != 0:
+            continue
+        for state, ip, port, pid in _parse_tcp_rows(buf.raw, af):
+            if state != 5 or pid in (0, 4):              # nur ESTABLISHED, nicht System
+                continue
+            try:
+                a = ipaddress.ip_address(ip)
+            except ValueError:
+                continue
+            if not a.is_global or a.is_multicast:
+                continue
+            name = _proc_name(pid)
+            if name:
+                out.append((name, ip, port, af == 23))
+    return out
+
+
+def net_apps():
+    """[(prozessname, anzahl_verbindungen)] alphabetisch."""
+    cnt = Counter(c[0] for c in list_connections())
+    return sorted(cnt.items(), key=lambda kv: kv[0].lower())
+
+
+class _Icmp:
+    def __init__(self):
+        self.dll = ctypes.WinDLL("iphlpapi", use_last_error=True)
+        self.dll.IcmpCreateFile.restype = ctypes.c_void_p
+        self.dll.IcmpSendEcho.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_char_p,
+                                          ctypes.c_ushort, ctypes.c_void_p, ctypes.c_void_p,
+                                          ctypes.c_uint32, ctypes.c_uint32]
+        self.dll.IcmpSendEcho.restype = ctypes.c_uint32
+        self.h = self.dll.IcmpCreateFile()
+        if not self.h or self.h == ctypes.c_void_p(-1).value:
+            raise OSError("ICMP nicht verfügbar")
+        self.buf = ctypes.create_string_buffer(256)
+
+    def ping(self, ip, timeout_ms=1000):
+        addr = struct.unpack("<L", socket.inet_aton(ip))[0]
+        n = self.dll.IcmpSendEcho(self.h, addr, b"TTT-ping", 8, None, self.buf,
+                                  len(self.buf), timeout_ms)
+        if n == 0:
+            return None
+        status, rtt = struct.unpack_from("<II", self.buf.raw, 4)
+        return float(rtt) if status == 0 else None
+
+
+def tcp_ping(ip, port, v6=False, timeout=1.0):
+    """Ersatz, wenn ICMP blockiert ist: Dauer des TCP-Verbindungsaufbaus (≈ 1 Round-Trip)."""
+    s = socket.socket(socket.AF_INET6 if v6 else socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    t0 = time.perf_counter()
+    try:
+        s.connect((ip, port))
+        return (time.perf_counter() - t0) * 1000.0
+    except OSError as e:
+        if getattr(e, "winerror", None) == 10061:        # Verbindung abgelehnt = Antwort kam an
+            return (time.perf_counter() - t0) * 1000.0
+        return None
+    finally:
+        s.close()
+
+
+class NetMonitor:
+    """Misst laufend die Latenz zu einem Ziel: allgemein, eigener Host oder Server einer Anwendung."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.mode = ("internet", "1.1.1.1")
+        self.samples = deque(maxlen=40)
+        self.info = {"status": "…", "target": "", "label": "", "method": ""}
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._icmp = None
+        self._icmp_fail = 0
+        self._last_method = ""
+        self._tgt_key = None
+        self._app_cache = (0.0, None)
+        self._dns = {}
+
+    def start(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+        self._wake.set()
+
+    def set_mode(self, mode):
+        with self.lock:
+            self.mode = mode
+            self.samples.clear()
+            self.info = {"status": "…", "target": "", "label": "", "method": ""}
+        self._tgt_key = None
+        self._app_cache = (0.0, None)
+        self._wake.set()
+
+    def clear(self):
+        with self.lock:
+            self.samples.clear()
+
+    def _resolve(self, mode):
+        kind = mode[0]
+        if kind in ("internet", "custom"):
+            host = (mode[1] if len(mode) > 1 else "").strip()
+            if not host:
+                return None, tr("Ziel eingeben")
+            hit = self._dns.get(host)
+            if not hit or time.time() - hit[2] > 60:
+                try:
+                    infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+                    v4 = [i[4][0] for i in infos if i[0] == socket.AF_INET]
+                    v6 = [i[4][0] for i in infos if i[0] == socket.AF_INET6]
+                    ip, is6 = (v4[0], False) if v4 else (v6[0], True)
+                except (OSError, IndexError):
+                    return None, tr("Host nicht gefunden")
+                hit = (ip, is6, time.time())
+                self._dns[host] = hit
+            return (hit[0], 443, hit[1], tr("Internet") if kind == "internet" else host), None
+        now = time.time()                                # Anwendung
+        if now - self._app_cache[0] > 3.0:
+            conns = [c for c in list_connections() if c[0].lower() == mode[1].lower()]
+            best = None
+            if conns:
+                (ip, port, v6), _n = Counter((c[1], c[2], c[3]) for c in conns).most_common(1)[0]
+                best = (ip, port, v6, mode[1])
+            self._app_cache = (now, best)
+        if not self._app_cache[1]:
+            return None, tr("keine aktive Verbindung")
+        return self._app_cache[1], None
+
+    def _measure(self, ip, port, v6):
+        if not v6 and self._icmp_fail < 3:
+            try:
+                if self._icmp is None:
+                    self._icmp = _Icmp()
+                rtt = self._icmp.ping(ip)
+            except Exception:
+                rtt, self._icmp_fail = None, 3
+            if rtt is not None:
+                self._icmp_fail = 0
+                return rtt, "ICMP"
+            self._icmp_fail += 1
+            if self._icmp_fail < 3:
+                return None, "ICMP"
+        return tcp_ping(ip, port, v6), "TCP"
+
+    def _loop(self):
+        while not self._stop.is_set():
+            t0 = time.monotonic()
+            period = 1.0
+            try:
+                tgt, status = self._resolve(self.mode)
+                if tgt is None:
+                    with self.lock:
+                        self.info = {"status": status, "target": "", "label": "", "method": ""}
+                    period = 1.5
+                else:
+                    ip, port, v6, label = tgt
+                    if (ip, port) != self._tgt_key:
+                        self._tgt_key, self._icmp_fail, self._last_method = (ip, port), 0, ""
+                        with self.lock:
+                            self.samples.clear()
+                    rtt, method = self._measure(ip, port, v6)
+                    if method == "TCP":
+                        period = 2.0                     # Zielserver nicht mit Verbindungen fluten
+                    with self.lock:
+                        if method == "TCP" and self._last_method == "ICMP":
+                            self.samples.clear()         # frühere ICMP-Aussetzer verwerfen
+                        self.samples.append(rtt)
+                        self.info = {"status": "ok", "target": ip, "label": label, "method": method}
+                    self._last_method = method
+            except Exception as e:
+                with self.lock:
+                    self.info = {"status": tr("Fehler: %s") % e, "target": "", "label": "", "method": ""}
+            self._wake.wait(max(0.1, period - (time.monotonic() - t0)))
+            self._wake.clear()
+
+    def stats(self):
+        with self.lock:
+            info = dict(self.info)
+            data = list(self.samples)
+        if info["status"] == "…":
+            return None
+        st = dict(info)
+        if info["status"] != "ok":
+            return st
+        valid = [v for v in data if v is not None]
+        st["n"] = len(data)
+        st["cur"] = data[-1] if data else None
+        if valid:
+            st["avg"] = sum(valid) / len(valid)
+            diffs = [abs(a - b) for a, b in zip(valid, valid[1:])]
+            st["jitter"] = sum(diffs) / len(diffs) if diffs else 0.0
+        recent = data[-20:]
+        st["loss"] = 100.0 * sum(1 for v in recent if v is None) / len(recent) if recent else 0.0
+        return st
+
+
+# ---------------------------------------------------------------------------
+# GUI (PySide6)
+# ---------------------------------------------------------------------------
+from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
+                            QVariantAnimation, QParallelAnimationGroup, QSequentialAnimationGroup,
+                            QPauseAnimation, QRect, QRectF, QPointF, Property)
+from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplication, QPen, QBrush,
+                           QLinearGradient)
+from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
+                               QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit)
+
+BTN_CSS = """
+QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
+              border-radius: 8px; padding: 6px 12px; font-family: 'Segoe UI'; font-size: 12px; }
+QPushButton:hover { background: rgba(255,255,255,0.20); }
+QPushButton:disabled { color: #6b7385; }
+QToolTip { background-color: #1b1e27; color: #e8ecf4; border: 1px solid #3a3f4d; padding: 6px; font: 12px 'Segoe UI'; }
+"""
+COMBO_CSS = """
+QComboBox { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 8px; padding: 5px 10px; font: 12px 'Segoe UI'; }
+QComboBox:hover { background: rgba(255,255,255,0.18); }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox QAbstractItemView { background: #1b1e27; color: #e8ecf4; border: 1px solid #3a3f4d;
+                              selection-background-color: #35507d; outline: none; }
+QLineEdit { background: rgba(0,0,0,0.35); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 8px; padding: 5px 10px; font: 12px 'Segoe UI'; }
+"""
+RED, GREEN, GRAY = QColor("#e5484d"), QColor("#2ecc71"), QColor("#4a4f5c")
+
+
+def _mix(c1, c2, f):
+    return QColor(int(c1.red() + (c2.red() - c1.red()) * f),
+                  int(c1.green() + (c2.green() - c1.green()) * f),
+                  int(c1.blue() + (c2.blue() - c1.blue()) * f))
+
+
+class ToggleSwitch(QAbstractButton):
+    """Schalter: rot = aus, grün = an."""
+
+    def __init__(self):
+        super().__init__()
+        self.setCheckable(True)
+        self.setFixedSize(46, 24)
+        self.setCursor(Qt.PointingHandCursor)
+        self._pos = 0.0
+        self._anim = QPropertyAnimation(self, b"knob")
+        self._anim.setDuration(160)
+        self.toggled.connect(self._animate)
+
+    def _get_knob(self):
+        return self._pos
+
+    def _set_knob(self, v):
+        self._pos = v
+        self.update()
+
+    knob = Property(float, _get_knob, _set_knob)
+
+    def _animate(self, checked):
+        self._anim.stop()
+        self._anim.setStartValue(self._pos)
+        self._anim.setEndValue(1.0 if checked else 0.0)
+        self._anim.start()
+
+    def set_state(self, on):
+        self.blockSignals(True)
+        self.setChecked(bool(on))
+        self.blockSignals(False)
+        self._anim.stop()
+        self._pos = 1.0 if on else 0.0
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        col = _mix(RED, GREEN, self._pos) if self.isEnabled() else GRAY
+        p.setPen(Qt.NoPen)
+        p.setBrush(col)
+        p.drawRoundedRect(QRectF(0, 0, self.width(), self.height()), 12, 12)
+        x = 3 + self._pos * (self.width() - 24)
+        p.setBrush(QColor(255, 255, 255, 255 if self.isEnabled() else 150))
+        p.drawEllipse(QRectF(x, 3, 18, 18))
+
+
+class RoundedWidget(QWidget):
+    def __init__(self, alpha=230):
+        super().__init__()
+        self._alpha = alpha
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(18, 20, 26, self._alpha))
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 14, 14)
+
+
+def _clamp(x):
+    return max(0.0, min(1.0, x))
+
+
+class Splash(RoundedWidget):
+    """Start-Animation: TimeTaskTweak baut sich auf, dann Übergang in das Programmfenster."""
+    finished_intro = Signal()
+    TITLE = "TimeTaskTweak"
+
+    def __init__(self, username):
+        super().__init__(alpha=245)
+        self.user = username
+        self.t = 0.0
+        self.content = 1.0
+        self._keep = []
+        self.setFixedSize(680, 280)
+        self._anim = QVariantAnimation(self)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(3.2)
+        self._anim.setDuration(3200)
+        self._anim.valueChanged.connect(self._tick)
+        self._anim.finished.connect(self.finished_intro.emit)
+
+    def _tick(self, v):
+        self.t = float(v)
+        self.update()
+
+    def start(self):
+        geo = QGuiApplication.primaryScreen().availableGeometry()
+        self.move(geo.center().x() - self.width() // 2, geo.center().y() - self.height() // 2)
+        self.setWindowOpacity(0.0)
+        self.show()
+        fade = QPropertyAnimation(self, b"windowOpacity")
+        fade.setDuration(300)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+        fade.start()
+        self._keep.append(fade)
+        self._anim.start()
+
+    def morph(self, target):
+        """Fenster schrumpft/fliegt zur Position des Programmfensters und blendet aus."""
+        self.setMinimumSize(0, 0)
+        self.setMaximumSize(16777215, 16777215)
+        grp = QParallelAnimationGroup(self)
+        g = QPropertyAnimation(self, b"geometry")
+        g.setDuration(750)
+        g.setStartValue(self.geometry())
+        g.setEndValue(target)
+        g.setEasingCurve(QEasingCurve.InOutCubic)
+        c = QVariantAnimation(self)
+        c.setDuration(300)
+        c.setStartValue(1.0)
+        c.setEndValue(0.0)
+        c.valueChanged.connect(self._set_content)
+        seq = QSequentialAnimationGroup(self)
+        seq.addAnimation(QPauseAnimation(500))
+        f = QPropertyAnimation(self, b"windowOpacity")
+        f.setDuration(250)
+        f.setStartValue(1.0)
+        f.setEndValue(0.0)
+        seq.addAnimation(f)
+        grp.addAnimation(g)
+        grp.addAnimation(c)
+        grp.addAnimation(seq)
+        grp.finished.connect(self.close)
+        self._keep.append(grp)
+        grp.start()
+
+    def _set_content(self, v):
+        self.content = float(v)
+        self.update()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self.content <= 0.01:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.TextAntialiasing)
+        t, w, h = self.t, self.width(), self.height()
+        font = QFont("Segoe UI", 44, QFont.Bold)
+        p.setFont(font)
+        fm = QFontMetrics(font)
+        total = fm.horizontalAdvance(self.TITLE)
+        x = (w - total) / 2.0
+        x0 = x
+        base_y = h * 0.46
+        for i, ch in enumerate(self.TITLE):
+            a = _clamp((t - (0.15 + i * 0.07)) / 0.4)
+            ea = 1 - (1 - a) ** 3
+            p.setOpacity(ea * self.content)
+            p.setPen(QColor.fromHsv((200 + i * 9) % 360, 140, 255))
+            p.drawText(QPointF(x, base_y + (1 - ea) * 28), ch)
+            x += fm.horizontalAdvance(ch)
+        # Linie unter dem Titel
+        a2 = _clamp((t - 1.1) / 0.6)
+        ea2 = 1 - (1 - a2) ** 3
+        if ea2 > 0:
+            grad = QLinearGradient(x0, 0, x0 + total, 0)
+            grad.setColorAt(0.0, QColor("#7fb2ff"))
+            grad.setColorAt(1.0, QColor("#c77dff"))
+            p.setOpacity(self.content)
+            p.setPen(QPen(QBrush(grad), 3, Qt.SolidLine, Qt.RoundCap))
+            half = total * ea2 / 2.0
+            y = base_y + 16
+            p.drawLine(QPointF(w / 2.0 - half, y), QPointF(w / 2.0 + half, y))
+        # Untertitel
+        a3 = _clamp((t - 1.4) / 0.5)
+        p.setOpacity(a3 * self.content)
+        p.setFont(QFont("Segoe UI", 13))
+        p.setPen(QColor("#8a93a6"))
+        p.drawText(QRectF(0, base_y + 30, w, 28), Qt.AlignCenter,
+                   "Coded by %s  ·  V%s" % (AUTHOR, APP_VERSION))
+        # Begrüßung
+        a4 = _clamp((t - 1.9) / 0.5)
+        p.setOpacity(a4 * self.content)
+        p.setFont(QFont("Segoe UI", 18))
+        p.setPen(QColor("#cfe0ff"))
+        p.drawText(QRectF(0, base_y + 78, w, 34), Qt.AlignCenter, tr("Herzlich Willkommen, %s") % self.user)
+
+
+class AppCombo(QComboBox):
+    """Auswahlfeld, das beim Öffnen die Liste der Anwendungen mit Internetverbindung neu lädt."""
+    about_to_open = Signal()
+
+    def showPopup(self):
+        self.about_to_open.emit()
+        super().showPopup()
+
+
+class Bridge(QObject):
+    gpu_name = Signal(str)
+    gpu_result = Signal(dict)
+    states = Signal(dict)
+    toggle_done = Signal(str, bool, bool, str)
+    bulk_done = Signal()
+
+
+class Overlay(RoundedWidget):
+    def __init__(self, monitor, app):
+        super().__init__(alpha=228)
+        self.monitor = monitor
+        self.app = app
+        self.gpu_name = tr("GPU wird erkannt …")
+        self.gpu = None
+        self.gpu_busy = False
+        self._drag = None
+        self.rows = {}
+        self.bridge = Bridge()
+        self.bridge.gpu_name.connect(self._set_gpu_name)
+        self.bridge.gpu_result.connect(self._set_gpu_result)
+        self.bridge.states.connect(self._apply_states)
+        self.bridge.toggle_done.connect(self._toggle_done)
+        self.bridge.bulk_done.connect(self._bulk_done)
+        self.setFixedWidth(400)
+        self.setStyleSheet(BTN_CSS)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(8)
+
+        head = QHBoxLayout()
+        t = QLabel("TimeTaskTweak")
+        t.setStyleSheet("color:#e8ecf4; font: 600 13px 'Segoe UI';")
+        self.btn_tweaks = QPushButton("Tweaks ▾")
+        self.btn_tweaks.clicked.connect(self.toggle_panel)
+        btn_close = QPushButton("✕")
+        btn_close.setFixedWidth(34)
+        btn_close.clicked.connect(self.app.quit)
+        head.addWidget(t)
+        head.addStretch(1)
+        head.addWidget(self.btn_tweaks)
+        head.addWidget(btn_close)
+        lay.addLayout(head)
+
+        self.lbl_mouse = self._value_label()
+        self.lbl_key = self._value_label()
+        self.lbl_gpu = self._value_label()
+        self.lbl_key.setToolTip(tr("Zeit zwischen aufeinanderfolgenden Tastenereignissen (Median).\n"
+                                   "Das ist der Tastenabstand beim Tippen, kein Hardware-Polling."))
+        self.lbl_mouse.setToolTip(tr("Zeit zwischen Maus-Bewegungsberichten (Median) ≈ Polling-Intervall."))
+        for w in (self.lbl_mouse, self.lbl_key, self.lbl_gpu):
+            lay.addWidget(w)
+
+        # --- Internet-Latenz für ausgewählte Anwendung ---
+        self.net = NetMonitor()
+        self.lbl_net = self._value_label()
+        self.lbl_net.setToolTip(tr("Ping zum Server der gewählten Anwendung (ICMP, sonst TCP-Verbindungsaufbau).\n"
+                                   "ICMP-Werte haben 1-ms-Auflösung."))
+        lay.addWidget(self.lbl_net)
+        self.cmb_app = AppCombo()
+        self.cmb_app.setStyleSheet(COMBO_CSS)
+        self.cmb_app.setToolTip(tr("Zeigt Anwendungen mit aktiver TCP-Verbindung (Browser, Launcher, Chat …).\n"
+                                   "Reine UDP-Spiele erscheinen nicht – nutze dafür „Eigenes Ziel“ mit der Server-IP."))
+        self.cmb_app.about_to_open.connect(self._refresh_apps)
+        lay.addWidget(self.cmb_app)
+        self.edt_host = QLineEdit()
+        self.edt_host.setPlaceholderText(tr("Host oder IP eingeben, Enter drücken"))
+        self.edt_host.setStyleSheet(COMBO_CSS)
+        self.edt_host.setVisible(False)
+        self.edt_host.returnPressed.connect(self._custom_host)
+        lay.addWidget(self.edt_host)
+        self._refresh_apps()
+        self.cmb_app.currentIndexChanged.connect(self._net_selected)
+
+        hint = QLabel(tr("Maus bewegen bzw. tippen, damit gemessen wird."))
+        hint.setStyleSheet("color:#6b7385; font: 11px 'Segoe UI';")
+        lay.addWidget(hint)
+        row = QHBoxLayout()
+        btn_measure = QPushButton(tr("Neu messen"))
+        btn_measure.clicked.connect(self.remeasure)
+        row.addWidget(btn_measure)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+        # --- Tweak-Panel mit Schaltern ---
+        self.panel = QWidget()
+        pl = QVBoxLayout(self.panel)
+        pl.setContentsMargins(0, 4, 0, 0)
+        pl.setSpacing(6)
+        title = QLabel(tr("Tweaks  –  <span style='color:#2ecc71'>grün = an</span>, "
+                         "<span style='color:#e5484d'>rot = aus</span>"))
+        title.setTextFormat(Qt.RichText)
+        title.setStyleSheet("color:#7fb2ff; font: 600 12px 'Segoe UI';")
+        pl.addWidget(title)
+        top = QHBoxLayout()
+        self.btn_all_on = QPushButton(tr("Alle an"))
+        self.btn_all_off = QPushButton(tr("Alle aus"))
+        self.btn_all_on.setToolTip(tr("Schaltet alle verfügbaren Tweaks ein (außer den umstrittenen)."))
+        self.btn_all_off.setToolTip(tr("Schaltet alle aktiven Tweaks aus und stellt die Originalwerte wieder her."))
+        self.btn_all_on.clicked.connect(lambda: self._bulk(True))
+        self.btn_all_off.clicked.connect(lambda: self._bulk(False))
+        top.addWidget(self.btn_all_on)
+        top.addWidget(self.btn_all_off)
+        pl.addLayout(top)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        avail_h = QGuiApplication.primaryScreen().availableGeometry().height()
+        self.scroll.setFixedHeight(max(150, min(300, avail_h - 560)))
+        self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }"
+                                  "QWidget#inner { background: transparent; }"
+                                  "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
+                                  "QScrollBar::handle:vertical { background: rgba(255,255,255,0.25);"
+                                  " border-radius: 4px; min-height: 24px; }"
+                                  "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+                                  "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
+        inner = QWidget()
+        inner.setObjectName("inner")
+        il = QVBoxLayout(inner)
+        il.setContentsMargins(0, 0, 8, 0)
+        il.setSpacing(2)
+        for group in TWEAK_GROUPS:
+            gl = QLabel(tr(group).upper())
+            gl.setStyleSheet("color:#7fb2ff; font: 600 10px 'Segoe UI'; padding-top:8px;")
+            il.addWidget(gl)
+            for tw in [x for x in TWEAKS if x.group == group]:
+                il.addWidget(self._make_row(tw))
+        il.addStretch(1)
+        self.scroll.setWidget(inner)
+        self.scroll.viewport().setStyleSheet("background: transparent;")
+        pl.addWidget(self.scroll)
+        pl.addWidget(self._legend(tr("⟲ = wirkt erst nach Neustart/Neuanmeldung")))
+
+        orow = QHBoxLayout()
+        b1 = QPushButton(tr("msconfig öffnen"))
+        b1.clicked.connect(lambda: ctypes.windll.shell32.ShellExecuteW(
+            None, "open", "msconfig.exe", None, None, 1))
+        b2 = QPushButton(tr("Autostart-Programme"))
+        b2.clicked.connect(lambda: ctypes.windll.shell32.ShellExecuteW(
+            None, "open", "taskmgr.exe", "/0 /startup", None, 1))
+        orow.addWidget(b1)
+        orow.addWidget(b2)
+        pl.addLayout(orow)
+        if not is_admin():
+            btn_admin = QPushButton(tr("Als Administrator neu starten (für Admin-Tweaks)"))
+            btn_admin.clicked.connect(self.relaunch_admin)
+            pl.addWidget(btn_admin)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setFixedHeight(80)
+        self.log.setStyleSheet("background: rgba(0,0,0,0.35); color:#cfd6e4; border:none; "
+                               "border-radius:8px; font: 11px 'Consolas';")
+        pl.addWidget(self.log)
+        self.panel.setVisible(False)
+        lay.addWidget(self.panel)
+
+        credit = QLabel("Coded by %s  ·  V%s" % (AUTHOR, APP_VERSION))
+        credit.setAlignment(Qt.AlignRight)
+        credit.setStyleSheet("color:#4d5568; font: 10px 'Segoe UI';")
+        lay.addWidget(credit)
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(100)
+
+    @staticmethod
+    def _legend(text):
+        lb = QLabel(text)
+        lb.setStyleSheet("color:#6b7385; font: 10px 'Segoe UI';")
+        return lb
+
+    def _tip(self, tw):
+        """Hover-Text: erklärt genau, was der Schalter ändert und was 'aus' bewirkt."""
+        esc = html.escape
+        head = "<span style='color:#7fb2ff'><b>%s</b></span><br>"
+        parts = ["<b style='font-size:13px'>%s</b>" % esc(tw.title)]
+        d = DETAILS.get(tw.tid)
+        if d:
+            for key, label in (("what", "Was passiert"), ("tech", "Technisch"), ("off", "Ausschalten")):
+                parts.append("<br><br>" + head % esc(tr(label)) + esc(_pick(d[key])))
+        else:
+            parts.append("<br>" + esc(tw.desc))
+        notes = []
+        if tw.admin:
+            notes.append(tr("Braucht Administratorrechte (Programm als Administrator starten)."))
+        if tw.restart:
+            notes.append(tr("Wirkt erst nach Neustart bzw. Neuanmeldung."))
+        if tw.controversial:
+            notes.append(tr("Wirkung je nach PC umstritten – ausprobieren und mit „Neu messen“ vergleichen."))
+        if isinstance(tw, NvTweak):
+            notes.append(tr("Experimentell: bitte in der NVIDIA-Systemsteuerung prüfen, ob der Wert gesetzt wurde."))
+        if notes:
+            parts.append("<br><br>" + head % esc(tr("Hinweise")) + "<br>".join("• " + esc(n) for n in notes))
+        return "<table width='340'><tr><td>%s</td></tr></table>" % "".join(parts)
+
+    def _make_row(self, tw):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 2, 0, 2)
+        h.setSpacing(8)
+        lab = QLabel()
+        lab.setTextFormat(Qt.RichText)
+        lab.setWordWrap(True)
+        mark = " <span style='color:#f5a524'>⟲</span>" if tw.restart else ""
+        lab.setText("<span style='color:#e8ecf4; font-weight:600'>%s</span>%s<br>"
+                    "<span style='color:#6b7385; font-size:10px'>%s</span>" % (tw.title, mark, tw.desc))
+        tip = self._tip(tw)
+        lab.setToolTip(tip)
+        st = QLabel("…")
+        st.setFixedWidth(70)
+        st.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        st.setStyleSheet("color:#6b7385; font: 600 11px 'Segoe UI';")
+        sw = ToggleSwitch()
+        sw.setEnabled(False)
+        sw.setToolTip(tip)
+        st.setToolTip(tip)
+        sw.clicked.connect(lambda checked, x=tw: self._toggle(x, checked))
+        h.addWidget(lab, 1)
+        h.addWidget(st)
+        h.addWidget(sw)
+        self.rows[tw.tid] = (sw, st, tw)
+        return row
+
+    @staticmethod
+    def _value_label():
+        lb = QLabel()
+        lb.setTextFormat(Qt.RichText)
+        lb.setWordWrap(True)
+        lb.setStyleSheet("font: 13px 'Segoe UI';")
+        return lb
+
+    @staticmethod
+    def _row(caption, value, extra=""):
+        s = ("<span style='color:#8a93a6'>%s</span>&nbsp;&nbsp;"
+             "<span style='color:#ffffff; font-weight:600'>%s</span>" % (caption, value))
+        if extra:
+            s += "&nbsp;<span style='color:#8a93a6'>%s</span>" % extra
+        return s
+
+    # --- Messwerte ---
+    def refresh(self):
+        m = self.monitor.mouse_stat()
+        k = self.monitor.key_stat()
+        if self.monitor.error:
+            self.lbl_mouse.setText(self._row(tr("Maus:"), tr("Fehler"), self.monitor.error))
+        elif m:
+            self.lbl_mouse.setText(self._row(tr("Maus:"), "%.2f ms" % m[0],
+                                             "(%.0f Hz)%s" % (m[1], "" if m[3] else tr(" · zuletzt"))))
+        else:
+            self.lbl_mouse.setText(self._row(tr("Maus:"), tr("bewege die Maus …")))
+        if k:
+            if k[4] == "poll":
+                self.lbl_key.setText(self._row(tr("Tastatur:"), "%.1f ms" % k[0],
+                                               "(%.0f Hz)%s" % (k[1], "" if k[3] else tr(" · zuletzt"))))
+            else:
+                self.lbl_key.setText(self._row(tr("Tastatur:"), "%.0f ms" % k[0],
+                                               tr("(Tippabstand · für Takt: 2 Tasten zugleich)")))
+        else:
+            self.lbl_key.setText(self._row(tr("Tastatur:"), tr("tippe etwas …")))
+        if self.gpu_busy:
+            val, extra = tr("misst …"), ""
+        elif self.gpu and self.gpu.get("ok"):
+            val, extra = "%.2f ms" % self.gpu["frame_ms"], "(%.0f FPS)" % self.gpu["fps"]
+        elif self.gpu and self.gpu.get("fallback_ms"):
+            val = "%.2f ms" % self.gpu["fallback_ms"]
+            extra = tr("(%.0f FPS · Display)") % (1000.0 / self.gpu["fallback_ms"])
+        else:
+            val, extra = "–", ""
+        self.lbl_gpu.setText(self._row("GPU:", val, extra) +
+                             "<br><span style='color:#6b7385; font-size:11px'>%s</span>" % self.gpu_name)
+        self._refresh_net()
+
+    def _refresh_net(self):
+        st = self.net.stats()
+        if st is None or (st["status"] == "ok" and not st.get("n")):
+            self.lbl_net.setText(self._row(tr("Internet:"), tr("misst …")))
+            return
+        if st["status"] != "ok":
+            self.lbl_net.setText(self._row(tr("Internet:"), html.escape(st["status"])))
+            return
+        cur = st["cur"]
+        if cur is None:
+            val = tr("Timeout")
+        elif st["method"] == "ICMP":
+            val = "&lt;1 ms" if cur < 1 else "%.0f ms" % cur
+        else:
+            val = "%.1f ms" % cur
+        extra = ""
+        if "avg" in st:
+            extra = tr("(Ø %.1f · Jitter %.1f · Verlust %d %%)") % (st["avg"], st["jitter"], round(st["loss"]))
+        self.lbl_net.setText(self._row(tr("Internet:"), val, extra) +
+                             "<br><span style='color:#6b7385; font-size:11px'>→ %s · %s · %s</span>" %
+                             (html.escape(st["target"]), html.escape(st["label"]), st["method"]))
+
+    def _refresh_apps(self):
+        cur = self.cmb_app.currentData() or "internet|1.1.1.1"
+        apps = net_apps()
+        self.cmb_app.blockSignals(True)
+        self.cmb_app.clear()
+        self.cmb_app.addItem(tr("Internet allgemein (1.1.1.1)"), "internet|1.1.1.1")
+        self.cmb_app.addItem(tr("Eigenes Ziel …"), "custom|")
+        for n, c in apps:
+            self.cmb_app.addItem(_conn_label(n, c), "app|" + n)
+        idx = self.cmb_app.findData(cur)
+        if idx < 0 and cur.startswith("app|"):
+            self.cmb_app.addItem(tr("%s  ·  keine Verbindung") % cur[4:], cur)
+            idx = self.cmb_app.count() - 1
+        self.cmb_app.setCurrentIndex(max(idx, 0))
+        self.cmb_app.blockSignals(False)
+
+    def _net_selected(self, idx):
+        kind, _, value = (self.cmb_app.itemData(idx) or "internet|1.1.1.1").partition("|")
+        self.edt_host.setVisible(kind == "custom")
+        if kind == "custom":
+            self.net.set_mode(("custom", self.edt_host.text().strip()))
+            self.edt_host.setFocus()
+        else:
+            self.net.set_mode((kind, value))
+        QTimer.singleShot(0, self.adjustSize)
+
+    def _custom_host(self):
+        self.net.set_mode(("custom", self.edt_host.text().strip()))
+
+    def start_gpu(self):
+        if self.gpu_busy:
+            return
+        self.gpu_busy = True
+        threading.Thread(target=self._gpu_worker, daemon=True).start()
+
+    def _gpu_worker(self):
+        if self.gpu_name == tr("GPU wird erkannt …"):
+            self.bridge.gpu_name.emit(detect_gpu_name())
+        self.bridge.gpu_result.emit(run_gpu_bench())
+
+    def _set_gpu_name(self, name):
+        self.gpu_name = name
+
+    def _set_gpu_result(self, res):
+        if not res.get("ok"):
+            hz = QGuiApplication.primaryScreen().refreshRate() or 60.0
+            res = dict(res, fallback_ms=1000.0 / hz)
+        self.gpu = res
+        self.gpu_busy = False
+
+    def remeasure(self):
+        self.monitor.reset()
+        self.net.clear()
+        self.start_gpu()
+
+    # --- Tweaks ---
+    def toggle_panel(self):
+        show = not self.panel.isVisible()
+        self.panel.setVisible(show)
+        self.btn_tweaks.setText("Tweaks ▴" if show else "Tweaks ▾")
+        QTimer.singleShot(0, self.adjustSize)
+
+    def refresh_states(self):
+        threading.Thread(target=lambda: self.bridge.states.emit(get_states()), daemon=True).start()
+
+    def _apply_states(self, states):
+        for tid, (sw, st, tw) in self.rows.items():
+            s = states.get(tid)
+            reason = tw.unavailable_reason()
+            if reason or s is None:
+                sw.setEnabled(False)
+                sw.set_state(False)
+                st.setText(reason or tr("unbekannt"))
+                st.setStyleSheet("color:#6b7385; font: 600 10px 'Segoe UI';")
+            else:
+                sw.setEnabled(True)
+                sw.set_state(s)
+                st.setText(tr("AN") if s else tr("AUS"))
+                st.setStyleSheet("color:%s; font: 700 11px 'Segoe UI';" %
+                                 ("#2ecc71" if s else "#e5484d"))
+
+    def _toggle(self, tw, want):
+        self.rows[tw.tid][0].setEnabled(False)
+        threading.Thread(target=self._toggle_worker, args=(tw, want), daemon=True).start()
+
+    def _toggle_worker(self, tw, want):
+        ok, msg = set_tweak(tw, want)
+        self.bridge.toggle_done.emit(tw.tid, want, ok, msg)
+        self.bridge.states.emit(get_states())
+
+    def _toggle_done(self, tid, want, ok, msg):
+        tw = self.rows[tid][2]
+        text = "%s %s: %s" % ("✔" if ok else "✘", tw.title, tr("an") if want else tr("aus"))
+        if ok and tw.restart:
+            text += tr("  (Neustart nötig)")
+        if msg:
+            text += "  – " + msg
+        self.log.appendPlainText(text)
+
+    def _bulk(self, want):
+        self.btn_all_on.setEnabled(False)
+        self.btn_all_off.setEnabled(False)
+        threading.Thread(target=self._bulk_worker, args=(want,), daemon=True).start()
+
+    def _bulk_worker(self, want):
+        states = get_states()
+        for tw in TWEAKS:
+            s = states.get(tw.tid)
+            if s is None or tw.unavailable_reason():
+                continue
+            if want and (s or tw.controversial):
+                continue
+            if not want and not s:
+                continue
+            ok, msg = set_tweak(tw, want)
+            self.bridge.toggle_done.emit(tw.tid, want, ok, msg)
+        self.bridge.states.emit(get_states())
+        self.bridge.bulk_done.emit()
+
+    def _bulk_done(self):
+        self.btn_all_on.setEnabled(True)
+        self.btn_all_off.setEnabled(True)
+
+    def relaunch_admin(self):
+        params = "" if FROZEN else '"%s"' % os.path.abspath(__file__)
+        rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
+        if rc > 32:
+            self.app.quit()
+
+    # --- Verschieben per Maus ---
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, e):
+        if self._drag is not None and e.buttons() & Qt.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._drag)
+
+    def mouseReleaseEvent(self, _e):
+        self._drag = None
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+    app.setApplicationName("TimeTaskTweak")
+
+    monitor = InputMonitor()
+    monitor.start()
+    app.aboutToQuit.connect(monitor.stop)
+
+    overlay = Overlay(monitor, app)
+    app.aboutToQuit.connect(overlay.net.stop)
+    splash = Splash(getpass.getuser())
+    keep = []
+
+    def go():
+        overlay.adjustSize()
+        geo = QGuiApplication.primaryScreen().availableGeometry()
+        target = QRect(geo.right() - overlay.width() - 20, geo.top() + 20,
+                       overlay.width(), overlay.height())
+        overlay.setGeometry(target)
+        overlay.setWindowOpacity(0.0)
+        overlay.show()
+        overlay.start_gpu()
+        overlay.refresh_states()
+        overlay.net.start()
+        splash.morph(target)
+
+        def fade_in():
+            a = QPropertyAnimation(overlay, b"windowOpacity")
+            a.setDuration(350)
+            a.setStartValue(0.0)
+            a.setEndValue(1.0)
+            a.start()
+            keep.append(a)
+        QTimer.singleShot(450, fade_in)
+
+    splash.finished_intro.connect(go)
+    splash.start()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
