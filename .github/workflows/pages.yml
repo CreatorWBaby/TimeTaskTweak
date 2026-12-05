@@ -1,0 +1,43 @@
+name: Publish download page
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release-Tag, z. B. v6.0"
+        required: true
+        default: "v6.0"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Installer aus dem Release laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "site/${{ inputs.version }}"
+          gh release download "${{ inputs.version }}" --repo "${{ github.repository }}" --pattern "TimeTaskTweak_Installer.exe" --dir "site/${{ inputs.version }}"
+          echo "<!doctype html><title>TimeTaskTweak</title><p>TimeTaskTweak ${{ inputs.version }}: <a href=\"${{ inputs.version }}/TimeTaskTweak_Installer.exe\">TimeTaskTweak_Installer.exe</a></p>" > site/index.html
+          ls -la "site/${{ inputs.version }}"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
