@@ -3,6 +3,7 @@ name: Build & Release
 on:
   push:
     tags: ["v*"]
+    branches: ["v6.3-test"]   # nur zum Bauen der Testversion, vor dem Merge entfernen
   workflow_dispatch:
 
 permissions:
