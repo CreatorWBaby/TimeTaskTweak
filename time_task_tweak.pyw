@@ -33,7 +33,7 @@ import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.2"
+APP_VERSION = "6.3"
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
@@ -453,6 +453,34 @@ TR.update({
          "Choose which values exist in Afterburner under Settings › Monitoring.",
          "Значения из MSI Afterburner.\nЗапустите Afterburner, и здесь появятся температура, загрузка, частота и т. д.\n"
          "Какие значения доступны, задаётся в Afterburner: Настройки › Мониторинг."),
+})
+
+TR.update({
+    'Grafik wird lokal gespeichert. Tastenbelegungen speichert Fortnite zusätzlich in deinem Epic-Konto (Cloud) – sie können beim Start überschrieben werden.': ('Graphics are stored locally. Fortnite also stores keybinds in your Epic account (cloud) – they may be overwritten on start.', 'Графика хранится локально. Раскладку клавиш Fortnite также хранит в аккаунте Epic (облако) – она может быть перезаписана при запуске.'),
+    'Gesichert werden Video-Einstellungen, Tastenbelegung und Konsolenwerte aller Steam-Konten. Steam-Cloud kann ältere Werte zurückspielen – ggf. Steam-Cloud für CS2 ausschalten.': ('Saves video settings, keybinds and console values of all Steam accounts. Steam Cloud may restore older values – turn off Steam Cloud for CS2 if needed.', 'Сохраняются настройки видео, раскладка и консольные значения всех аккаунтов Steam. Steam Cloud может вернуть старые значения – при необходимости отключите Steam Cloud для CS2.'),
+    'Grafik wird lokal gespeichert. Tastenbelegung und Fadenkreuz speichert Riot im Konto (Cloud) – diese können beim Login überschrieben werden.': ('Graphics are stored locally. Riot stores keybinds and crosshair in your account (cloud) – they may be overwritten on login.', 'Графика хранится локально. Раскладку и прицел Riot хранит в аккаунте (облако) – они могут быть перезаписаны при входе.'),
+    'Gesichert wird der Ordner „players“ (Grafik, Steuerung, Tastenbelegung). Ein Teil der Einstellungen liegt bei Activision im Konto.': ('Saves the “players” folder (graphics, controls, keybinds). Some settings are stored in your Activision account.', 'Сохраняется папка «players» (графика, управление, раскладка). Часть настроек хранится в аккаунте Activision.'),
+    'Bitte einen Profilnamen eingeben.': ('Please enter a profile name.', 'Введите имя профиля.'),
+    'Keine Einstellungsdateien gefunden. Starte das Spiel einmal und ändere eine Einstellung.': ('No settings files found. Start the game once and change a setting.', 'Файлы настроек не найдены. Запустите игру и измените какую-нибудь настройку.'),
+    'Bitte zuerst das Spiel schließen.': ('Please close the game first.', 'Сначала закройте игру.'),
+    'Profil nicht gefunden.': ('Profile not found.', 'Профиль не найден.'),
+    'Das Profil passt nicht zu den Ordnern auf diesem PC.': ('This profile does not match the folders on this PC.', 'Профиль не подходит к папкам на этом ПК.'),
+    'Grafik-Einstellungen und Tastenbelegung als Profil speichern und mit einem Klick wechseln.': ('Save graphics settings and keybinds as a profile and switch with one click.', 'Сохраняйте настройки графики и раскладку как профиль и переключайтесь одним кликом.'),
+    'Spiel:': ('Game:', 'Игра:'),
+    'Profile:': ('Profiles:', 'Профили:'),
+    'Anwenden': ('Apply', 'Применить'),
+    'Löschen': ('Delete', 'Удалить'),
+    'Ordner öffnen': ('Open folder', 'Открыть папку'),
+    'Profilname, z. B. Turnier oder Max FPS': ('Profile name, e.g. Tournament or Max FPS', 'Имя профиля, напр. Турнир или Макс FPS'),
+    'Aktuelle Einstellungen speichern': ('Save current settings', 'Сохранить текущие настройки'),
+    'Einstellungen gefunden ✓': ('Settings found ✓', 'Настройки найдены ✓'),
+    'Keine Einstellungsdateien gefunden – Spiel installiert und einmal gestartet?': ('No settings files found – is the game installed and started once?', 'Файлы настроек не найдены – игра установлена и запускалась?'),
+    '↺ Stand vor dem letzten Anwenden': ('↺ State before last apply', '↺ Состояние до последнего применения'),
+    'Profil „%s“ gespeichert (%d Dateien).': ('Profile “%s” saved (%d files).', 'Профиль «%s» сохранён (%d файлов).'),
+    'Bitte ein Profil auswählen.': ('Please select a profile.', 'Выберите профиль.'),
+    'Profil angewendet (%d Dateien). Starte jetzt das Spiel.': ('Profile applied (%d files). Now start the game.', 'Профиль применён (%d файлов). Теперь запустите игру.'),
+    'Profil gelöscht.': ('Profile deleted.', 'Профиль удалён.'),
+    'Grafik-Einstellungen und Tastenbelegung für Fortnite, CS2, VALORANT und Warzone als Profile speichern und wechseln.': ('Save and switch graphics settings and keybinds for Fortnite, CS2, VALORANT and Warzone as profiles.', 'Сохранение и переключение настроек графики и раскладки для Fortnite, CS2, VALORANT и Warzone в виде профилей.'),
 })
 
 
@@ -2245,6 +2273,199 @@ def afterburner_text(vals):
 
 
 # ---------------------------------------------------------------------------
+# Setting Locker: Spiel-Einstellungen (Grafik + Tastenbelegung) als Profile sichern/anwenden
+# ---------------------------------------------------------------------------
+import fnmatch
+import shutil
+
+
+def _documents_dir():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            return os.path.expandvars(str(winreg.QueryValueEx(k, "Personal")[0]))
+    except OSError:
+        return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+def _steam_dir():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            return os.path.normpath(str(winreg.QueryValueEx(k, "SteamPath")[0]))
+    except OSError:
+        return r"C:\Program Files (x86)\Steam"
+
+
+def _local(*parts):
+    return os.path.join(os.environ.get("LOCALAPPDATA", ""), *parts)
+
+
+def _cs2_roots():
+    base = os.path.join(_steam_dir(), "userdata")
+    out = []
+    try:
+        for sid in os.listdir(base):
+            d = os.path.join(base, sid, "730", "local")
+            if os.path.isdir(d):
+                out.append(("steam_" + sid, d))
+    except OSError:
+        pass
+    return out
+
+
+def _cod_roots():
+    docs = _documents_dir()
+    out = []
+    for name in ("Call of Duty", "Call of Duty Modern Warfare"):
+        d = os.path.join(docs, name, "players")
+        if os.path.isdir(d):
+            out.append((name.replace(" ", "_"), d))
+    return out
+
+
+# Pro Spiel: Anzeigename, Prozessnamen, Ordner-Finder -> [(Schlüssel, Ordner)], Dateimuster, Hinweis
+SL_GAMES = {
+    "fortnite": {
+        "name": "Fortnite",
+        "procs": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe"],
+        "roots": lambda: [("config", d) for d in [_local("FortniteGame", "Saved", "Config", "WindowsClient")] if os.path.isdir(d)],
+        "patterns": ["GameUserSettings.ini", "Input.ini", "Game.ini", "Engine.ini"],
+        "note": "Grafik wird lokal gespeichert. Tastenbelegungen speichert Fortnite zusätzlich in deinem Epic-Konto (Cloud) – sie können beim Start überschrieben werden.",
+    },
+    "cs2": {
+        "name": "Counter-Strike 2",
+        "procs": ["cs2.exe"],
+        "roots": _cs2_roots,
+        "patterns": ["*.vcfg", "*.cfg", "cs2_video.txt"],
+        "note": "Gesichert werden Video-Einstellungen, Tastenbelegung und Konsolenwerte aller Steam-Konten. Steam-Cloud kann ältere Werte zurückspielen – ggf. Steam-Cloud für CS2 ausschalten.",
+    },
+    "valorant": {
+        "name": "VALORANT",
+        "procs": ["VALORANT-Win64-Shipping.exe", "VALORANT.exe"],
+        "roots": lambda: [("config", d) for d in [_local("VALORANT", "Saved", "Config")] if os.path.isdir(d)],
+        "patterns": ["*.ini"],
+        "note": "Grafik wird lokal gespeichert. Tastenbelegung und Fadenkreuz speichert Riot im Konto (Cloud) – diese können beim Login überschrieben werden.",
+    },
+    "warzone": {
+        "name": "Call of Duty: Warzone",
+        "procs": ["cod.exe", "ModernWarfare.exe", "BlackOps6.exe"],
+        "roots": _cod_roots,
+        "patterns": ["*"],
+        "note": "Gesichert wird der Ordner „players“ (Grafik, Steuerung, Tastenbelegung). Ein Teil der Einstellungen liegt bei Activision im Konto.",
+    },
+}
+SL_DIR = os.path.join(_documents_dir(), "TimeTaskTweak", "Setting Locker")
+SL_AUTO = "_Vor letztem Anwenden"
+SL_MAX_FILE = 20 * 1024 * 1024
+
+
+def _safe_name(name):
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
+    return name[:60]
+
+
+def sl_game_running(gid):
+    procs = {p.lower() for p in SL_GAMES[gid]["procs"]}
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True,
+                             timeout=10, creationflags=CREATE_NO_WINDOW).stdout
+    except Exception:
+        return False
+    for line in out.splitlines():
+        n = line.split(",")[0].strip('"').lower()
+        if n in procs:
+            return True
+    return False
+
+
+def _sl_iter_files(gid):
+    """(Schlüssel, Quellordner, relativer Pfad) aller zu sichernden Dateien."""
+    g = SL_GAMES[gid]
+    for key, root in g["roots"]():
+        for dp, _dn, files in os.walk(root):
+            for f in files:
+                if not any(fnmatch.fnmatch(f.lower(), pat.lower()) for pat in g["patterns"]):
+                    continue
+                full = os.path.join(dp, f)
+                try:
+                    if os.path.getsize(full) > SL_MAX_FILE:
+                        continue
+                except OSError:
+                    continue
+                yield key, root, os.path.relpath(full, root)
+
+
+def sl_found(gid):
+    return any(True for _ in _sl_iter_files(gid))
+
+
+def sl_profiles(gid):
+    d = os.path.join(SL_DIR, gid)
+    try:
+        names = [n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n))]
+    except OSError:
+        return []
+    return sorted(names, key=lambda n: (n == SL_AUTO, n.lower()))
+
+
+def sl_save(gid, name):
+    name = _safe_name(name)
+    if not name:
+        raise OSError(tr("Bitte einen Profilnamen eingeben."))
+    dest = os.path.join(SL_DIR, gid, name)
+    tmp = dest + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    n = 0
+    for key, root, rel in _sl_iter_files(gid):
+        target = os.path.join(tmp, key, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copy2(os.path.join(root, rel), target)
+        n += 1
+    if not n:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise OSError(tr("Keine Einstellungsdateien gefunden. Starte das Spiel einmal und ändere eine Einstellung."))
+    shutil.rmtree(dest, ignore_errors=True)
+    os.replace(tmp, dest)
+    return n
+
+
+def sl_apply(gid, name):
+    if sl_game_running(gid):
+        raise OSError(tr("Bitte zuerst das Spiel schließen."))
+    src = os.path.join(SL_DIR, gid, name)
+    if not os.path.isdir(src):
+        raise OSError(tr("Profil nicht gefunden."))
+    roots = dict(SL_GAMES[gid]["roots"]())
+    if name != SL_AUTO:
+        try:
+            sl_save(gid, SL_AUTO)              # aktuellen Stand automatisch sichern
+        except OSError:
+            pass
+    n = 0
+    for key in os.listdir(src):
+        root = roots.get(key)
+        if not root:
+            continue                            # z. B. Steam-Konto existiert hier nicht
+        kdir = os.path.join(src, key)
+        for dp, _dn, files in os.walk(kdir):
+            for f in files:
+                rel = os.path.relpath(os.path.join(dp, f), kdir)
+                target = os.path.join(root, rel)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                if os.path.exists(target):
+                    os.chmod(target, 0o666)     # Schreibschutz aufheben
+                shutil.copy2(os.path.join(dp, f), target)
+                n += 1
+    if not n:
+        raise OSError(tr("Das Profil passt nicht zu den Ordnern auf diesem PC."))
+    return n
+
+
+def sl_delete(gid, name):
+    shutil.rmtree(os.path.join(SL_DIR, gid, name), ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
 # GUI (PySide6)
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
@@ -2254,7 +2475,8 @@ from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplicatio
                            QLinearGradient, QIcon, QPixmap, QAction)
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
                                QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit,
-                               QSystemTrayIcon, QMenu, QDialog, QCheckBox, QFileDialog)
+                               QSystemTrayIcon, QMenu, QDialog, QCheckBox, QFileDialog,
+                               QListWidget, QListWidgetItem)
 
 BTN_CSS = """
 QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
@@ -2637,6 +2859,10 @@ class Overlay(RoundedWidget):
         orow.addWidget(b1)
         orow.addWidget(b2)
         pl.addLayout(orow)
+        b_sl = QPushButton("🔒 Setting Locker")
+        b_sl.setToolTip(tr("Grafik-Einstellungen und Tastenbelegung für Fortnite, CS2, VALORANT und Warzone als Profile speichern und wechseln."))
+        b_sl.clicked.connect(lambda: SettingLockerDialog(self).exec())
+        pl.addWidget(b_sl)
         if not is_admin():
             btn_admin = QPushButton(tr("Als Administrator neu starten (für Admin-Tweaks)"))
             btn_admin.clicked.connect(self.relaunch_admin)
@@ -3000,6 +3226,153 @@ QLabel { color: #e8ecf4; font-family: 'Segoe UI'; }
 QPlainTextEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
                  border-radius: 8px; font: 13px 'Segoe UI'; padding: 6px; }
 """ + BTN_CSS
+
+
+class SettingLockerDialog(QDialog):
+    """Setting Locker: Einstellungen pro Spiel als Profile speichern und schnell wechseln."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Setting Locker – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS + """
+QListWidget { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
+              border-radius: 8px; font: 13px 'Segoe UI'; padding: 4px; }
+QListWidget::item:selected { background: #2b5fb8; border-radius: 4px; }
+QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 6px; font: 12px 'Segoe UI'; padding: 5px; }
+""")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(480, 480)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(8)
+        head = QLabel("🔒 Setting Locker")
+        head.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(head)
+        sub = QLabel(tr("Grafik-Einstellungen und Tastenbelegung als Profil speichern und mit einem Klick wechseln."))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:#8a93a6; font: 12px 'Segoe UI';")
+        lay.addWidget(sub)
+
+        r = QHBoxLayout()
+        r.addWidget(QLabel(tr("Spiel:")))
+        self.cmb_game = QComboBox()
+        self.cmb_game.setStyleSheet(COMBO_CSS)
+        for gid, g in SL_GAMES.items():
+            self.cmb_game.addItem(g["name"], gid)
+        self.cmb_game.currentIndexChanged.connect(self._reload)
+        r.addWidget(self.cmb_game, 1)
+        lay.addLayout(r)
+
+        self.lbl_state = QLabel()
+        self.lbl_state.setWordWrap(True)
+        self.lbl_state.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
+        lay.addWidget(self.lbl_state)
+
+        lay.addWidget(QLabel(tr("Profile:")))
+        self.lst = QListWidget()
+        self.lst.itemDoubleClicked.connect(lambda _i: self._apply())
+        lay.addWidget(self.lst, 1)
+
+        brow = QHBoxLayout()
+        self.btn_apply = QPushButton(tr("Anwenden"))
+        self.btn_apply.setStyleSheet("QPushButton{background:#1f9d55;color:white;font-weight:600;"
+                                     "border:none;border-radius:8px;padding:7px 16px;}"
+                                     "QPushButton:disabled{background:#2c3a33;color:#9aa8a0;}")
+        self.btn_apply.clicked.connect(self._apply)
+        brow.addWidget(self.btn_apply)
+        b_del = QPushButton(tr("Löschen"))
+        b_del.clicked.connect(self._delete)
+        brow.addWidget(b_del)
+        brow.addStretch(1)
+        b_open = QPushButton(tr("Ordner öffnen"))
+        b_open.clicked.connect(self._open_dir)
+        brow.addWidget(b_open)
+        lay.addLayout(brow)
+
+        srow = QHBoxLayout()
+        self.ed_name = QLineEdit()
+        self.ed_name.setPlaceholderText(tr("Profilname, z. B. Turnier oder Max FPS"))
+        srow.addWidget(self.ed_name, 1)
+        b_save = QPushButton(tr("Aktuelle Einstellungen speichern"))
+        b_save.clicked.connect(self._save)
+        srow.addWidget(b_save)
+        lay.addLayout(srow)
+
+        self.lbl_msg = QLabel()
+        self.lbl_msg.setWordWrap(True)
+        self.lbl_msg.setStyleSheet("font: 12px 'Segoe UI';")
+        lay.addWidget(self.lbl_msg)
+
+        bc = QPushButton(tr("Schließen"))
+        bc.clicked.connect(self.accept)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(bc)
+        lay.addLayout(row)
+        self._reload()
+
+    def _gid(self):
+        return self.cmb_game.currentData()
+
+    def _msg(self, text, ok=True):
+        self.lbl_msg.setStyleSheet("font: 12px 'Segoe UI'; color:%s;" % ("#2ecc71" if ok else "#e5484d"))
+        self.lbl_msg.setText(text)
+
+    def _reload(self):
+        gid = self._gid()
+        found = sl_found(gid)
+        state = tr("Einstellungen gefunden ✓") if found else tr("Keine Einstellungsdateien gefunden – Spiel installiert und einmal gestartet?")
+        self.lbl_state.setText(state + "\n" + tr(SL_GAMES[gid]["note"]))
+        self.lst.clear()
+        for n in sl_profiles(gid):
+            label = tr("↺ Stand vor dem letzten Anwenden") if n == SL_AUTO else n
+            it = QListWidgetItem(label)
+            it.setData(Qt.UserRole, n)
+            self.lst.addItem(it)
+        self.lbl_msg.clear()
+
+    def _selected(self):
+        it = self.lst.currentItem()
+        return it.data(Qt.UserRole) if it else None
+
+    def _save(self):
+        name = self.ed_name.text().strip()
+        try:
+            n = sl_save(self._gid(), name)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        self.ed_name.clear()
+        self._reload()
+        self._msg(tr("Profil „%s“ gespeichert (%d Dateien).") % (_safe_name(name), n))
+
+    def _apply(self):
+        name = self._selected()
+        if not name:
+            self._msg(tr("Bitte ein Profil auswählen."), False)
+            return
+        try:
+            n = sl_apply(self._gid(), name)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        self._reload()
+        self._msg(tr("Profil angewendet (%d Dateien). Starte jetzt das Spiel.") % n)
+
+    def _delete(self):
+        name = self._selected()
+        if not name:
+            self._msg(tr("Bitte ein Profil auswählen."), False)
+            return
+        sl_delete(self._gid(), name)
+        self._reload()
+        self._msg(tr("Profil gelöscht."))
+
+    def _open_dir(self):
+        d = os.path.join(SL_DIR, self._gid())
+        os.makedirs(d, exist_ok=True)
+        os.startfile(d)
 
 
 class AfterburnerDialog(QDialog):

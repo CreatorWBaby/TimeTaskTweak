@@ -2,7 +2,7 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.2"
+  #define MyAppVersion "6.3"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
