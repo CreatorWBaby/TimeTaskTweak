@@ -52,9 +52,9 @@ russian.LicenseAccepted=Я прочитал(а) предупреждение и 
 russian.LicenseNotAccepted=Я &отказываюсь (отменить установку)
 
 [CustomMessages]
-german.AbTask=MSI Afterburner + RivaTuner einrichten (kostenlos, vom offiziellen MSI-Server; nötig für FPS, Temperaturen und GPU-Werte)
-english.AbTask=Set up MSI Afterburner + RivaTuner (free, from the official MSI server; needed for FPS, temperatures and GPU values)
-russian.AbTask=Установить MSI Afterburner + RivaTuner (бесплатно, с официального сервера MSI; нужно для FPS, температур и данных GPU)
+german.AbTask=MSI Afterburner + RivaTuner einrichten (kostenlos; öffnet die offizielle MSI-Seite, führt durch die Installation und richtet den automatischen Start ein – nötig für FPS, Temperaturen und GPU-Werte)
+english.AbTask=Set up MSI Afterburner + RivaTuner (free; opens the official MSI page, guides you through the installation and sets up the automatic start – needed for FPS, temperatures and GPU values)
+russian.AbTask=Установить MSI Afterburner + RivaTuner (бесплатно; открывает официальную страницу MSI, проводит через установку и настраивает автозапуск – нужно для FPS, температур и данных GPU)
 german.UninstallName=deinstallieren
 english.UninstallName=uninstall
 russian.UninstallName=удалить
@@ -79,7 +79,7 @@ Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstalle
 Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
 
 [Run]
-; Afterburner/RivaTuner: Download vom MSI-Server + Start-Aufgaben (eine Windows-Abfrage für Adminrechte)
+; Afterburner/RivaTuner: geführte Installation von der MSI-Seite + Start-Aufgaben (eine Windows-Abfrage für Adminrechte)
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-tools"; Verb: "runas"; Flags: shellexec waituntilterminated skipifsilent; Tasks: abtools
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; Nach einem Update aus dem Programm (/RELAUNCH=1) startet die neue Version automatisch wieder
