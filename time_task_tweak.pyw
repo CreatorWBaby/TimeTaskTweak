@@ -4873,7 +4873,7 @@ def relaunch_setup_tools():
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
                             QVariantAnimation, QParallelAnimationGroup, QSequentialAnimationGroup,
-                            QPauseAnimation, QRect, QRectF, QPointF, Property)
+                            QPauseAnimation, QRect, QRectF, QPointF, QSize, Property)
 from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplication, QPen, QBrush,
                            QLinearGradient, QIcon, QPixmap, QAction, QKeySequence)
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
@@ -4900,6 +4900,7 @@ QComboBox QAbstractItemView { background: #1b1e27; color: #e8ecf4; border: 1px s
 QLineEdit { background: rgba(0,0,0,0.35); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
             border-radius: 8px; padding: 5px 10px; font: 12px 'Segoe UI'; }
 """
+SPIN_CSS = ""          # Pfeile der Zahlenfelder, wird von install_ui_assets() gefüllt
 RED, GREEN, GRAY = QColor("#e5484d"), QColor("#2ecc71"), QColor("#4a4f5c")
 
 
@@ -4907,6 +4908,118 @@ def _mix(c1, c2, f):
     return QColor(int(c1.red() + (c2.red() - c1.red()) * f),
                   int(c1.green() + (c2.green() - c1.green()) * f),
                   int(c1.blue() + (c2.blue() - c1.blue()) * f))
+
+
+def _draw_icon(kind, color="#e8ecf4", size=16):
+    """V6.7: Symbole selbst zeichnen statt Schriftzeichen/Emoji (⚙ ⟳ ✕ 🧰). Die sahen je nach PC
+    (Schriftarten, Emoji-Unterstützung, Skalierung 125/150 %) anders aus, waren in den schmalen
+    Knöpfen abgeschnitten oder nur ein farbiges Kästchen. Gezeichnet sind sie überall gleich scharf."""
+    import math
+    scr = QGuiApplication.primaryScreen()
+    dpr = max(1.0, max((sc.devicePixelRatio() for sc in QGuiApplication.screens()), default=1.0)) if scr else 1.0
+    pm = QPixmap(int(size * dpr * 2), int(size * dpr * 2))
+    pm.setDevicePixelRatio(dpr * 2)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    col = QColor(color)
+    pen = QPen(col, 1.7)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    c = size / 2.0
+    if kind == "close":
+        d = size * 0.28
+        p.drawLine(QPointF(c - d, c - d), QPointF(c + d, c + d))
+        p.drawLine(QPointF(c + d, c - d), QPointF(c - d, c + d))
+    elif kind == "update":
+        r = size * 0.32
+        p.drawArc(QRectF(c - r, c - r, 2 * r, 2 * r), 60 * 16, 290 * 16)
+        a = math.radians(60)
+        tip = QPointF(c + r * math.cos(a), c - r * math.sin(a))
+        p.setBrush(col)
+        p.setPen(Qt.NoPen)
+        from PySide6.QtGui import QPolygonF
+        p.drawPolygon(QPolygonF([tip + QPointF(-size * 0.20, -size * 0.06), tip + QPointF(size * 0.08, size * 0.16),
+                                 tip + QPointF(size * 0.10, -size * 0.18)]))
+    elif kind == "gear":
+        p.setBrush(col)
+        p.setPen(Qt.NoPen)
+        ro, ri, n = size * 0.42, size * 0.30, 8
+        from PySide6.QtGui import QPolygonF, QPainterPath
+        pts = []
+        for i in range(n * 2):
+            ang = math.pi * i / n
+            rr = ro if i % 2 == 0 else ri
+            for off in (-0.16, 0.16):
+                pts.append(QPointF(c + rr * math.cos(ang + off), c + rr * math.sin(ang + off)))
+        path = QPainterPath()
+        path.addPolygon(QPolygonF(pts))
+        path.closeSubpath()
+        hole = QPainterPath()
+        hole.addEllipse(QPointF(c, c), size * 0.13, size * 0.13)
+        p.drawPath(path.subtracted(hole))
+    elif kind == "tools":
+        p.drawRoundedRect(QRectF(size * 0.12, size * 0.36, size * 0.76, size * 0.48), 2, 2)
+        p.drawRoundedRect(QRectF(size * 0.34, size * 0.18, size * 0.32, size * 0.18), 1.5, 1.5)
+        p.drawLine(QPointF(size * 0.12, size * 0.56), QPointF(size * 0.88, size * 0.56))
+    p.end()
+    return QIcon(pm)
+
+
+def install_ui_assets():
+    """V6.7: Pfeil für Auswahllisten. Das dunkle Design blendete den Standard-Pfeil aus, man sah nicht,
+    dass "Ecke", "Umfang" usw. aufklappbar sind. Der Pfeil wird einmal gezeichnet und gespeichert."""
+    global COMBO_CSS, SPIN_CSS
+    try:
+        folder = os.path.join(APP_DIR, "ui")
+        os.makedirs(folder, exist_ok=True)
+        paths = {}
+        for name, pts in (("down", [(10, 15), (20, 26), (30, 15)]), ("up", [(10, 26), (20, 15), (30, 26)])):
+            path = os.path.join(folder, "arrow_%s.png" % name)
+            pm = QPixmap(40, 40)
+            pm.fill(Qt.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.Antialiasing)
+            pen = QPen(QColor("#c9d1e0"), 5)
+            pen.setCapStyle(Qt.RoundCap)
+            pen.setJoinStyle(Qt.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline([QPointF(x, y) for x, y in pts])
+            p.end()
+            if pm.save(path, "PNG"):
+                paths[name] = path.replace("\\", "/")
+        if "down" in paths:
+            COMBO_CSS += "QComboBox::down-arrow { image: url(%s); width: 10px; height: 10px; }\n" % paths["down"]
+        if len(paths) == 2:
+            SPIN_CSS = (
+                "QSpinBox::up-button,QDoubleSpinBox::up-button{subcontrol-origin:border;subcontrol-position:top right;"
+                "width:18px;border:none;background:rgba(255,255,255,0.08);border-top-right-radius:6px;}"
+                "QSpinBox::down-button,QDoubleSpinBox::down-button{subcontrol-origin:border;subcontrol-position:bottom right;"
+                "width:18px;border:none;background:rgba(255,255,255,0.08);border-bottom-right-radius:6px;}"
+                "QSpinBox::up-button:hover,QDoubleSpinBox::up-button:hover,QSpinBox::down-button:hover,"
+                "QDoubleSpinBox::down-button:hover{background:rgba(255,255,255,0.20);}"
+                "QSpinBox::up-arrow,QDoubleSpinBox::up-arrow{image:url(%s);width:9px;height:9px;}"
+                "QSpinBox::down-arrow,QDoubleSpinBox::down-arrow{image:url(%s);width:9px;height:9px;}"
+                % (paths["up"], paths["down"]))
+    except Exception:
+        pass
+
+
+def icon_button(kind, tip, w=34, color="#e8ecf4"):
+    b = QPushButton()
+    b.setIcon(_draw_icon(kind, color))
+    b.setIconSize(QSize(16, 16))
+    b.setFixedWidth(w)
+    b.setToolTip(tip)
+    b.setStyleSheet("QPushButton { padding: 5px 0px; }")
+    return b
+
+
+# V6.7: "⟲" fehlt in Segoe UI und wurde je nach PC winzig oder gar nicht angezeigt -> "↻" (in jeder
+# Windows-Schrift vorhanden), fett und orange.
+RESTART_MARK = "<span style='color:#f5a524; font-weight:700; font-size:12px'>↻</span>"
 
 
 def _set_text(lbl, txt):
@@ -5171,27 +5284,19 @@ class Overlay(RoundedWidget):
         self.lbl_title = t
         self.btn_tweaks = QPushButton("Tweaks ▾")
         self.btn_tweaks.clicked.connect(self.toggle_panel)
-        btn_upd = QPushButton("⟳")
-        btn_upd.setFixedWidth(34)
-        btn_upd.setToolTip(tr("Nach Updates suchen"))
+        btn_upd = icon_button("update", tr("Nach Updates suchen"))
         btn_upd.clicked.connect(lambda: self.updater.check(True) if getattr(self, "updater", None) else None)
-        btn_close = QPushButton("✕")
-        btn_close.setFixedWidth(34)
-        btn_close.setToolTip(tr("In den Hintergrund (Infobereich)"))
+        btn_close = icon_button("close", tr("In den Hintergrund (Infobereich)"))
         btn_close.clicked.connect(self.hide_to_tray)
         head.addWidget(t)
         head.addStretch(1)
-        btn_tools = QPushButton("🧰")
-        btn_tools.setFixedWidth(34)
-        btn_tools.setToolTip(tr("Werkzeuge: Latenz-Verlauf, Netzwerk-Check, Sensitivity-Umrechner"))
+        btn_tools = icon_button("tools", tr("Werkzeuge: Latenz-Verlauf, Netzwerk-Check, Sensitivity-Umrechner"))
         self.tools_menu = QMenu(self)
         self.tools_menu.addAction("📈 " + tr("Latenz-Verlauf"), lambda: HistoryDialog(self).show())
         self.tools_menu.addAction("🌐 " + tr("Netzwerk-Check"), lambda: NetCheckDialog(self).show())
         self.tools_menu.addAction("🎯 " + tr("Sensitivity-Umrechner"), lambda: SensDialog(self).show())
         btn_tools.clicked.connect(lambda: self.tools_menu.exec(btn_tools.mapToGlobal(btn_tools.rect().bottomLeft())))
-        btn_set = QPushButton("⚙")
-        btn_set.setFixedWidth(34)
-        btn_set.setToolTip(tr("Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen"))
+        btn_set = icon_button("gear", tr("Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen"))
         btn_set.clicked.connect(lambda: SettingsDialog(self).exec())
         head.addWidget(self.btn_tweaks)
         head.addWidget(btn_tools)
@@ -5328,7 +5433,9 @@ class Overlay(RoundedWidget):
         self.scroll.setWidget(inner)
         self.scroll.viewport().setStyleSheet("background: transparent;")
         pl.addWidget(self.scroll)
-        pl.addWidget(self._legend(tr("⟲ = wirkt erst nach Neustart/Neuanmeldung")))
+        leg = self._legend(html.escape(tr("⟲ = wirkt erst nach Neustart/Neuanmeldung")).replace("⟲", RESTART_MARK))
+        leg.setTextFormat(Qt.RichText)
+        pl.addWidget(leg)
 
         orow = QHBoxLayout()
         b1 = QPushButton(tr("msconfig öffnen"))
@@ -5370,7 +5477,7 @@ class Overlay(RoundedWidget):
     @staticmethod
     def _legend(text):
         lb = QLabel(text)
-        lb.setStyleSheet("color:#6b7385; font: 10px 'Segoe UI';")
+        lb.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
         return lb
 
     def _tip(self, tw):
@@ -5405,7 +5512,7 @@ class Overlay(RoundedWidget):
         lab = QLabel()
         lab.setTextFormat(Qt.RichText)
         lab.setWordWrap(True)
-        mark = " <span style='color:#f5a524'>⟲</span>" if tw.restart else ""
+        mark = " " + RESTART_MARK if tw.restart else ""
         lab.setText("<span style='color:#e8ecf4; font-weight:600'>%s</span>%s<br>"
                     "<span style='color:#6b7385; font-size:10px'>%s</span>" % (tw.title, mark, tw.desc))
         tip = self._tip(tw)
@@ -5421,15 +5528,11 @@ class Overlay(RoundedWidget):
         sw.clicked.connect(lambda checked, x=tw: self._toggle(x, checked))
         h.addWidget(lab, 1)
         if isinstance(tw, GameBoostTweak):
-            gear2 = QPushButton("⚙")
-            gear2.setFixedWidth(30)
-            gear2.setToolTip(tr("Welche Programme gedrosselt werden"))
+            gear2 = icon_button("gear", tr("Welche Programme gedrosselt werden"), w=30)
             gear2.clicked.connect(lambda: GameBoostDialog(self).exec())
             h.addWidget(gear2)
         if isinstance(tw, AfterburnerTweak):
-            gear = QPushButton("⚙")
-            gear.setFixedWidth(30)
-            gear.setToolTip(tr("Afterburner-Einstellungen (werden bei jedem Start angewendet)"))
+            gear = icon_button("gear", tr("Afterburner-Einstellungen (werden bei jedem Start angewendet)"), w=30)
             gear.clicked.connect(self.open_ab_settings)
             h.addWidget(gear)
         h.addWidget(st)
@@ -6432,7 +6535,7 @@ class SettingsDialog(QDialog):
         self.setStyleSheet(DLG_CSS + "QCheckBox{color:#e8ecf4;font:12px 'Segoe UI';} QTabWidget::pane{border:1px solid rgba(255,255,255,0.12);border-radius:8px;}"
                            "QTabBar::tab{background:rgba(255,255,255,0.06);color:#cfd6e4;padding:6px 12px;border-radius:6px;margin:2px;}"
                            "QTabBar::tab:selected{background:rgba(127,178,255,0.3);color:white;}"
-                           "QSpinBox,QLineEdit{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:3px;}")
+                           "QSpinBox,QLineEdit{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:3px;}" + SPIN_CSS)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         self.setMinimumWidth(560)
         self.d = design_get()
@@ -6747,7 +6850,7 @@ class SensDialog(QDialog):
     def __init__(self, overlay):
         super().__init__(overlay)
         self.setWindowTitle(tr("Sensitivity-Umrechner") + " – TimeTaskTweak")
-        self.setStyleSheet(DLG_CSS + "QDoubleSpinBox,QSpinBox{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:4px;font:13px 'Segoe UI';}")
+        self.setStyleSheet(DLG_CSS + "QDoubleSpinBox,QSpinBox{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:4px;font:13px 'Segoe UI';}" + SPIN_CSS)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         self.setMinimumWidth(480)
         lay = QVBoxLayout(self)
@@ -7695,6 +7798,7 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TimeTaskTweak")
+    install_ui_assets()
     if "--setup-tools" in sys.argv:            # Einrichtung Afterburner/RivaTuner (mit Adminrechten)
         SetupToolsDialog().exec()
         sys.exit(0)
