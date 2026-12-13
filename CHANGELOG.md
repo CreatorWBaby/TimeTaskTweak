@@ -3,6 +3,20 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.7.3
+[de]
+- Verbessert: Mäuse und Tastaturen mit hoher Abfragerate bis 8000 Hz. Mausberichte werden schneller gelesen (weniger Rechenzeit pro Bericht), damit das Programm auch bei 8000 Berichten pro Sekunde flüssig bleibt.
+- Fix: Bei 4000/8000 Hz zeigte die Maus manchmal krumme Werte wie 5677 Hz, weil der Sensor bei normaler Bewegung Abfragen auslässt. Jetzt wird die richtige Rate erkannt.
+- Die Anzeige zeigt bei hohen Raten drei Nachkommastellen (z. B. 0.125 ms bei 8000 Hz).
+[en]
+- Improved: mice and keyboards with high polling rates up to 8000 Hz. Mouse reports are read faster (less CPU time per report), so the program stays smooth even at 8000 reports per second.
+- Fix: At 4000/8000 Hz the mouse sometimes showed odd values like 5677 Hz, because the sensor skips polls during normal movement. The correct rate is now detected.
+- High rates are shown with three decimals (e.g. 0.125 ms at 8000 Hz).
+[ru]
+- Улучшено: мыши и клавиатуры с высокой частотой опроса до 8000 Гц. Отчёты мыши читаются быстрее (меньше процессорного времени на отчёт), поэтому программа работает плавно даже при 8000 отчётах в секунду.
+- Исправлено: при 4000/8000 Гц мышь иногда показывала странные значения вроде 5677 Гц, потому что сенсор пропускает опросы при обычном движении. Теперь частота определяется правильно.
+- При высокой частоте показываются три знака после запятой (например, 0.125 мс при 8000 Гц).
+
 ## V6.7.2
 [de]
 - Fix: Das Fenster fror gelegentlich ein: Schalter und Einstellungen wirkten, aber die Anzeige blieb stehen. Ursache war eine um wenige Pixel falsch berechnete Fensterhöhe (bei umgebrochenen Zeilen). Die Höhe wird jetzt richtig berechnet und mit der echten Fenstergröße abgeglichen.

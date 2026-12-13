@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.7.2"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.7.3"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -420,7 +420,7 @@ TR.update({
     "Patch Notes": ("Patch notes", "Список изменений"),
     "Schließen": ("Close", "Закрыть"),
     "Für diese Version gibt es keine Patch Notes.": ("There are no patch notes for this version.", "Для этой версии нет списка изменений."),
-    "Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms": ("Connection: %s · polling delay avg %.1f ms · max %.1f ms", "Подключение: %s · задержка опроса в среднем %.1f мс · макс. %.1f мс"),
+    "Verbindung: %s · Abfrage-Verzögerung Ø %s · max %s": ("Connection: %s · polling delay avg %s · max %s", "Подключение: %s · задержка опроса в среднем %s · макс. %s"),
     "unbekannt": ("unknown", "неизвестно"),
     "intern / PS/2": ("internal / PS/2", "встроенная / PS/2"),
     "halte 2 Tasten zugleich …": ("hold 2 keys at once …", "зажмите 2 клавиши сразу …"),
@@ -923,7 +923,19 @@ def _estimate_poll_hz(ts):
             hit = sum(1 for x in near if round(x / p) >= 1 and abs(x - round(x / p) * p) <= 0.2 * p)
             if len(near) >= 8 and hit >= 0.7 * len(near):
                 return s_i
-    return _snap_rate(hz_c) or hz_c
+    return _snap_rate(hz_c) or _round_up_rate(hz_c) or hz_c
+
+
+def _round_up_rate(hz):
+    """V6.7.3: Bei 4000/8000 Hz lässt der Sensor bei normaler Bewegung viele Abfragen aus, die Zählung
+    landet dann zwischen zwei üblichen Raten (z. B. 5700 Hz). Mehr Berichte, als die Maus abgefragt
+    wird, kann es nicht geben: liegt die Zählung deutlich über einer Rate, ist es die nächsthöhere."""
+    lower = 0.0
+    for r in _MOUSE_RATES:
+        if hz <= r:
+            return float(r) if hz > lower * 1.15 else None
+        lower = r
+    return None
 
 
 def _count_poll_hz(ts, win_ns=200_000_000, step_ns=20_000_000):
@@ -1200,6 +1212,18 @@ def _raw_keyboards():
     return out
 
 
+_unpack_from = struct.unpack_from
+
+
+def _fmt_ms(ms, digits):
+    """V6.7.3: Bei 4000/8000 Hz (0,25/0,125 ms) reichen zwei Nachkommastellen nicht mehr."""
+    if ms < 0.5:
+        return "%.3f ms" % ms
+    if ms < 1:
+        return "%.2f ms" % ms
+    return ("%%.%df ms" % digits) % ms
+
+
 class InputMonitor:
     """Misst per Raw Input die Abstände zwischen Maus-Bewegungsberichten
     (≈ Polling-Intervall) und zwischen Tastenereignissen."""
@@ -1225,11 +1249,15 @@ class InputMonitor:
         self._mhist = deque()            # (zeit_ns, schätzwert_ms) der letzten 10 s
         self._btn = 0                    # Maske der gerade gedrückten Maustasten
         self._btn_time = 0               # Zeit des letzten Tastenereignisses
-        self.evlog = deque(maxlen=40000) # (t, dev, flags, dx, dy, btn) für die Diagnose
+        self.evlog = deque(maxlen=100000) # (t, dev, flags, dx, dy, btn) für die Diagnose (10 s bei 8000 Hz)
         self._hwnd = None
         self._thread = None
         self.error = None
         self._buf = ctypes.create_string_buffer(512)
+        self._raw = memoryview(self._buf).cast("B")
+        self._size = wt.UINT(512)
+        self._psize = ctypes.byref(self._size)
+        self._getrid = user32.GetRawInputData
         self._mask = (1 << (ctypes.sizeof(ctypes.c_void_p) * 8)) - 1
         self._proc = WNDPROC(self._wndproc)
 
@@ -1465,31 +1493,38 @@ class InputMonitor:
             return 0
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
+    # V6.7.3: Mäuse mit 4000/8000 Hz schicken bis zu 8000 Berichte pro Sekunde. Der Mausbericht wird
+    # deshalb ohne ctypes-Strukturen direkt aus dem Puffer gelesen (struct), das ist etwa doppelt so schnell.
+    _OFF_DEV = RAWINPUTHEADER.hDevice.offset
+    _OFF_M = RAWINPUT.data.offset
+    _M_FMT = "<H2xI4xii"          # usFlags, ulButtons, (ulRawButtons), lLastX, lLastY
+    _HDR_SIZE = ctypes.sizeof(RAWINPUTHEADER)
+    _DEV_FMT = "<Q" if ctypes.sizeof(ctypes.c_void_p) == 8 else "<I"
+
     def _on_input(self, lparam, t):
-        size = wt.UINT(len(self._buf))
-        res = user32.GetRawInputData(ctypes.c_void_p(lparam & self._mask), RID_INPUT,
-                                     self._buf, ctypes.byref(size),
-                                     ctypes.sizeof(RAWINPUTHEADER))
+        size = self._size
+        size.value = 512
+        res = self._getrid(lparam & self._mask, RID_INPUT, self._buf, self._psize, self._HDR_SIZE)
         if res == 0 or res == 0xFFFFFFFF:
             return
-        ri = RAWINPUT.from_buffer(self._buf)
-        if ri.header.dwType == 0:  # Maus
-            m = ri.data.mouse
-            dev = ri.header.hDevice or 0
-            flags = m.ulButtons & 0xFFFF            # usButtonFlags
-            down = flags & 0x155                    # LEFT/RIGHT/MIDDLE/BTN4/BTN5 gedrückt
-            up = (flags & 0x2AA) >> 1               # ... losgelassen
+        raw = self._raw
+        if raw[0] == 0 and raw[1] == 0 and raw[2] == 0 and raw[3] == 0:  # dwType 0: Maus
+            dev = _unpack_from(self._DEV_FMT, raw, self._OFF_DEV)[0]
+            usflags, buttons, lx, ly = _unpack_from(self._M_FMT, raw, self._OFF_M)
+            flags = buttons & 0xFFFF                # usButtonFlags
             if flags & 0x3FF:
+                down = flags & 0x155                # LEFT/RIGHT/MIDDLE/BTN4/BTN5 gedrückt
+                up = (flags & 0x2AA) >> 1           # ... losgelassen
                 self._btn = (self._btn | down) & ~up
                 self._btn_time = t
-            moved = bool(m.lLastX or m.lLastY)
-            self.evlog.append((t, dev, flags, m.lLastX, m.lLastY, self._btn, m.usFlags))
+            moved = bool(lx or ly)
+            self.evlog.append((t, dev, flags, lx, ly, self._btn, usflags))
             # Nicht gemessen werden:
             # - absolute Koordinaten (Grafiktablett, Touchscreen, Remote-Desktop/TeamViewer/Parsec,
             #   virtuelle Maschinen): das ist kein Sensor-Takt
             # - hDevice 0: künstlich erzeugte Eingaben (Makros/Maus-Software, Steam Input,
             #   AutoHotkey, Fernsteuerung)
-            if moved and dev and not (m.usFlags & 0x01):
+            if moved and dev and not (usflags & 0x01):
                 if dev not in self._mconn:
                     self._mconn[dev] = (_device_conn_type(dev), _device_vidpid(dev))
                 # Solange eine Maustaste gedrückt ist (und kurz danach) wird nicht gemessen:
@@ -1499,10 +1534,12 @@ class InputMonitor:
                     if clean:
                         dq = self.mouse.get(dev)
                         if dq is None:
-                            dq = self.mouse[dev] = deque(maxlen=40000)
+                            dq = self.mouse[dev] = deque(maxlen=60000)   # > 3 s bei 8000 Hz
                         dq.append(t)
                     self._last_mouse[dev] = t
-        elif ri.header.dwType == 1:  # Tastatur
+            return
+        ri = RAWINPUT.from_buffer(self._buf)
+        if ri.header.dwType == 1:  # Tastatur
             k = ri.data.keyboard
             dev = ri.header.hDevice or 0
             # V6.7: nicht gemessen werden künstliche Eingaben (hDevice 0: Makros, Fernsteuerung,
@@ -1566,12 +1603,24 @@ class InputMonitor:
             if not user32.RegisterRawInputDevices(devs, 2, ctypes.sizeof(RAWINPUTDEVICE)):
                 raise OSError("Raw Input konnte nicht registriert werden")
             msg = wt.MSG()
+            pmsg = ctypes.byref(msg)
+            getmsg, now, on_input = user32.GetMessageW, time.perf_counter_ns, self._on_input
             while True:
-                r = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+                r = getmsg(pmsg, None, 0, 0)
                 if r <= 0:
                     break
-                user32.TranslateMessage(ctypes.byref(msg))
-                user32.DispatchMessageW(ctypes.byref(msg))
+                if msg.message == WM_INPUT:
+                    # V6.7.3: Rohdaten sofort lesen, ohne Umweg über DispatchMessage und den Python-
+                    # Fensterrückruf (bei 8000 Hz zählt jede Mikrosekunde). DefWindowProc räumt auf.
+                    t = now()
+                    try:
+                        on_input(msg.lParam or 0, t)
+                    except Exception:
+                        pass
+                    user32.DefWindowProcW(msg.hWnd, msg.message, msg.wParam, msg.lParam)
+                    continue
+                user32.TranslateMessage(pmsg)
+                user32.DispatchMessageW(pmsg)
         except Exception as e:  # pragma: no cover
             self.error = str(e)
 
@@ -5833,7 +5882,7 @@ class Overlay(RoundedWidget):
             info = " · ".join(x for x in (m[4], m[5]) if x) or tr("unbekannt")
             more = (" · " + tr("%d Geräte aktiv") % m[6]) if m[6] > 1 else ""
             _set_text(self.lbl_mouse, 
-                self._row(tr("Maus:"), "%.2f ms" % m[0],
+                self._row(tr("Maus:"), _fmt_ms(m[0], 2),
                           "(%.0f Hz)%s" % (m[1], "" if m[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
                 (tr("Sensor: %s") % info + more))
@@ -5841,12 +5890,12 @@ class Overlay(RoundedWidget):
             _set_text(self.lbl_mouse, self._row(tr("Maus:"), tr("bewege die Maus …")))
         if k:
             _set_text(self.lbl_key, 
-                self._row(tr("Tastatur:"), ("%.2f ms" if k[0] < 1 else "%.1f ms") % k[0],
+                self._row(tr("Tastatur:"), _fmt_ms(k[0], 1),
                           "(%s%.0f Hz)%s" % ("" if k[5] else "≥", k[1], "" if k[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
-                (tr("Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms") %
+                (tr("Verbindung: %s · Abfrage-Verzögerung Ø %s · max %s") %
                  ((k[4] or tr("unbekannt")) + (tr(" · laut Gerät") if k[6] == "usb" else tr(" · gemessen")),
-                  k[0] / 2.0, k[0])))
+                  _fmt_ms(k[0] / 2.0, 1), _fmt_ms(k[0], 1))))
         else:
             _set_text(self.lbl_key, self._row(tr("Tastatur:"), tr("halte 2 Tasten zugleich …")))
         if self.gpu_busy:
