@@ -520,6 +520,11 @@ TR.update({
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
     'Maus': ('Mouse', 'Мышь'),
+    'Experiment: Fortnite-Maus/Tasten nach dem Anwenden sperren (schreibgeschützt)': ('Experiment: lock Fortnite mouse/keys after applying (read-only)', 'Эксперимент: заблокировать мышь/клавиши Fortnite после применения (только чтение)'),
+    'Sperre aufheben': ('Unlock', 'Снять блокировку'),
+    'ClientSettings.Sav ist gesperrt': ('ClientSettings.Sav is locked', 'ClientSettings.Sav заблокирован'),
+    'ClientSettings.Sav wurde gesperrt (Experiment). Starte jetzt Fortnite und prüfe Maus und Tasten.': ('ClientSettings.Sav was locked (experiment). Now start Fortnite and check mouse and keys.', 'ClientSettings.Sav заблокирован (эксперимент). Запустите Fortnite и проверьте мышь и клавиши.'),
+    'Sperre aufgehoben – Fortnite kann die Datei wieder speichern.': ('Unlocked – Fortnite can save the file again.', 'Блокировка снята – Fortnite снова может сохранять файл.'),
     'Hinweis: Maus und Tasten übernimmt Fortnite aus deinem Epic-Konto, nicht aus dem Profil.': ('Note: Fortnite takes mouse and keybinds from your Epic account, not from the profile.', 'Примечание: мышь и клавиши Fortnite берёт из аккаунта Epic, а не из профиля.'),
     'Hinweis: Die Tastenbelegung übernimmt VALORANT aus deinem Riot-Konto.': ('Note: VALORANT takes keybinds from your Riot account.', 'Примечание: раскладку VALORANT берёт из аккаунта Riot.'),
     'Bei CS2 auch Steam komplett beenden.': ('For CS2, also quit Steam completely.', 'Для CS2 также полностью закройте Steam.'),
@@ -2846,6 +2851,24 @@ def sl_installed():
     return [gid for gid in SL_GAMES if sl_found(gid)]
 
 
+def _fn_sav():
+    return _local("FortniteGame", "Saved", "Config", "ClientSettings.Sav")
+
+
+def fn_lock_state():
+    p = _fn_sav()
+    if not os.path.isfile(p):
+        return None
+    return not (os.stat(p).st_mode & 0o200)
+
+
+def fn_set_lock(lock):
+    """Experiment: ClientSettings.Sav schreibgeschützt setzen, damit Fortnite sie nicht überschreibt."""
+    p = _fn_sav()
+    if os.path.isfile(p):
+        os.chmod(p, 0o444 if lock else 0o666)
+
+
 def sl_delete(gid, name):
     shutil.rmtree(os.path.join(SL_DIR, gid, name), ignore_errors=True)
 
@@ -3706,6 +3729,17 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         srow.addWidget(b_save)
         lay.addLayout(srow)
 
+        lrow = QHBoxLayout()
+        self.cb_lock = QCheckBox(tr("Experiment: Fortnite-Maus/Tasten nach dem Anwenden sperren (schreibgeschützt)"))
+        self.cb_lock.setStyleSheet("QCheckBox { color: #f5a524; font: 12px 'Segoe UI'; }")
+        self.cb_lock.setToolTip(tr("Setzt ClientSettings.Sav schreibgeschützt, damit Fortnite sie nicht mit den Werten aus dem Epic-Konto überschreibt.\n"
+                                   "Kann Fortnite-Speicherfehler auslösen. Mit „Sperre aufheben“ jederzeit rückgängig."))
+        lrow.addWidget(self.cb_lock, 1)
+        self.btn_unlock = QPushButton(tr("Sperre aufheben"))
+        self.btn_unlock.clicked.connect(self._unlock)
+        lrow.addWidget(self.btn_unlock)
+        lay.addLayout(lrow)
+
         self.lbl_msg = QLabel()
         self.lbl_msg.setWordWrap(True)
         self.lbl_msg.setStyleSheet("font: 12px 'Segoe UI';")
@@ -3730,6 +3764,14 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         gid = self._gid()
         found = sl_found(gid)
         state = tr("Einstellungen gefunden ✓") if found else tr("Keine Einstellungsdateien gefunden – Spiel installiert und einmal gestartet?")
+        is_fn = gid == "fortnite"
+        self.cb_lock.setVisible(is_fn)
+        self.btn_unlock.setVisible(is_fn)
+        if is_fn:
+            lk = fn_lock_state()
+            self.btn_unlock.setEnabled(bool(lk))
+            if lk:
+                state += "  ·  🔒 " + tr("ClientSettings.Sav ist gesperrt")
         self.lbl_state.setText(state + "\n" + tr(SL_GAMES[gid]["note"]))
         self.lst.clear()
         for n in sl_profiles(gid):
@@ -3789,11 +3831,26 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             return
         self._reload()
         extra = ""
-        if self._gid() == "fortnite":
+        if self._gid() == "fortnite" and self.cb_lock.isChecked():
+            try:
+                fn_set_lock(True)
+                extra = "\n" + tr("ClientSettings.Sav wurde gesperrt (Experiment). Starte jetzt Fortnite und prüfe Maus und Tasten.")
+            except OSError as e:
+                extra = "\n" + str(e)
+        elif self._gid() == "fortnite":
             extra = "\n" + tr("Hinweis: Maus und Tasten übernimmt Fortnite aus deinem Epic-Konto, nicht aus dem Profil.")
         elif self._gid() == "valorant":
             extra = "\n" + tr("Hinweis: Die Tastenbelegung übernimmt VALORANT aus deinem Riot-Konto.")
         self._msg(tr("Profil angewendet (%d Dateien). Starte jetzt das Spiel.") % n + extra)
+
+    def _unlock(self):
+        try:
+            fn_set_lock(False)
+        except OSError as e:
+            self._msg(str(e), False)
+            return
+        self._reload()
+        self._msg(tr("Sperre aufgehoben – Fortnite kann die Datei wieder speichern."))
 
     def _delete(self):
         name = self._selected()
