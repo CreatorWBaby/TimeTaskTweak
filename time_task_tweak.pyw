@@ -519,6 +519,16 @@ TR.update({
     'Maus & Spiel': ('Mouse & game', 'Мышь и игра'),
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
+    'Maus': ('Mouse', 'Мышь'),
+    'Mausbeschleunigung': ('Mouse acceleration', 'Ускорение мыши'),
+    'Empfindlichkeit X': ('Sensitivity X', 'Чувствительность X'),
+    'Empfindlichkeit Y': ('Sensitivity Y', 'Чувствительность Y'),
+    'Zielen (ADS)': ('Targeting (ADS)', 'Прицеливание (ADS)'),
+    'Zielfernrohr': ('Scoped', 'Оптика'),
+    'Maus invertiert': ('Invert mouse', 'Инверсия мыши'),
+    'Empfindlichkeit beim Zielen': ('ADS sensitivity', 'Чувствительность при прицеливании'),
+    'Empfindlichkeit Zoom': ('Zoomed sensitivity', 'Чувствительность в зуме'),
+    'Tastenbelegung (lokale Kopie)': ('Keybinds (local copy)', 'Раскладка (локальная копия)'),
     'Dateien': ('Files', 'Файлы'),
     'Gefundene Einstellungsdateien': ('Settings files found', 'Найдено файлов настроек'),
     'Fehler': ('Error', 'Ошибка'),
@@ -2373,9 +2383,9 @@ SL_GAMES = {
     "fortnite": {
         "name": "Fortnite",
         "procs": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe"],
-        "roots": lambda: [("config", d) for d in [_local("FortniteGame", "Saved", "Config", "WindowsClient")] if os.path.isdir(d)],
-        "patterns": ["GameUserSettings.ini", "Input.ini", "Game.ini", "Engine.ini"],
-        "note": "Grafik wird lokal gespeichert. Tastenbelegungen speichert Fortnite zusätzlich in deinem Epic-Konto (Cloud) – sie können beim Start überschrieben werden.",
+        "roots": lambda: [("fn", d) for d in [_local("FortniteGame", "Saved", "Config")] if os.path.isdir(d)],
+        "patterns": ["GameUserSettings.ini", "Input.ini", "Game.ini", "Engine.ini", "ClientSettings.Sav"],
+        "note": "Grafik, Maus und Tastenbelegung werden lokal gesichert (ClientSettings.Sav). Fortnite gleicht diese Datei zusätzlich mit deinem Epic-Konto ab – falls nach dem Anwenden alte Tasten auftauchen, im Spiel einmal speichern.",
     },
     "cs2": {
         "name": "Counter-Strike 2",
@@ -2388,8 +2398,8 @@ SL_GAMES = {
         "name": "VALORANT",
         "procs": ["VALORANT-Win64-Shipping.exe", "VALORANT.exe"],
         "roots": lambda: [("config", d) for d in [_local("VALORANT", "Saved", "Config")] if os.path.isdir(d)],
-        "patterns": ["*.ini"],
-        "note": "Grafik wird lokal gespeichert. Tastenbelegung und Fadenkreuz speichert Riot im Konto (Cloud) – diese können beim Login überschrieben werden.",
+        "patterns": ["*.ini", "BackupKeybinds.json"],
+        "note": "Grafik und Mausempfindlichkeit werden lokal gesichert. Die Tastenbelegung speichert Riot im Konto (Cloud); lokal liegt nur eine Kopie (BackupKeybinds.json) – sie wird angezeigt und gesichert, beim Login kann Riot sie aber überschreiben.",
     },
     "warzone": {
         "name": "Call of Duty: Warzone",
@@ -2427,7 +2437,8 @@ def _sl_iter_files(gid):
     """(Schlüssel, Quellordner, relativer Pfad) aller zu sichernden Dateien."""
     g = SL_GAMES[gid]
     for key, root in g["roots"]():
-        for dp, _dn, files in os.walk(root):
+        for dp, dn, files in os.walk(root):
+            dn[:] = [d for d in dn if d.lower() not in ("crashreportclient", "logs", "crashes")]
             for f in files:
                 if not any(fnmatch.fnmatch(f.lower(), pat.lower()) for pat in g["patterns"]):
                     continue
@@ -2544,6 +2555,67 @@ def _parse_cst(s):
     return d
 
 
+def _gvas_tokens(b):
+    """Alle lesbaren, längenpräfixierten Strings einer Unreal-.sav-Datei: [(Offset, Text)]."""
+    out = []
+    i, n = 0, len(b) - 4
+    while i < n:
+        ln = int.from_bytes(b[i:i + 4], "little", signed=True)
+        if 1 < ln < 200 and i + 4 + ln <= len(b) and b[i + 3 + ln] == 0:
+            s = b[i + 4:i + 3 + ln]
+            if all(32 <= c < 127 for c in s):
+                out.append((i, s.decode("ascii")))
+                i += 4 + ln
+                continue
+        i += 1
+    return out
+
+
+def _gvas_float(b, off_after_type):
+    """Wert einer FloatProperty: Größe 4 suchen, danach (nach 1 Byte) der Float."""
+    w = b[off_after_type:off_after_type + 24]
+    j = w.find(b"\x04\x00\x00\x00")
+    if j < 0 or off_after_type + j + 9 > len(b):
+        return None
+    return struct.unpack_from("<f", b, off_after_type + j + 5)[0]
+
+
+def parse_fortnite_sav(path):
+    """Maus-Werte und Tastenbelegung aus Fortnites ClientSettings.Sav."""
+    try:
+        with open(path, "rb") as f:
+            b = f.read()
+    except OSError:
+        return {}, []
+    tok = _gvas_tokens(b)
+    vals = {}
+    for k, (off, s) in enumerate(tok[:-1]):
+        if s in ("MouseSensitivityX", "MouseSensitivityY", "MouseSensitivity", "ADSMouseSensitivityX",
+                 "TargetingMouseSensitivityX", "ScopedMouseSensitivityX", "bInvertMouse") and \
+                tok[k + 1][1] in ("FloatProperty", "BoolProperty") and s not in vals:
+            o2 = tok[k + 1][0] + 4 + len(tok[k + 1][1]) + 1
+            if tok[k + 1][1] == "FloatProperty":
+                v = _gvas_float(b, o2)
+                if v is not None and 0 <= v < 1000:
+                    vals[s] = v
+            else:
+                w = b[o2:o2 + 12]
+                vals[s] = any(w[-3:])
+    binds, seen = [], set()
+    action, keys, want = None, [], False
+    for k, (off, s) in enumerate(tok):
+        if s == "ActionName" and k + 2 < len(tok) and tok[k + 1][1] == "NameProperty":
+            if action and action not in seen:
+                seen.add(action)
+                binds.append((action, " / ".join(x for x in keys if x and x != "None") or "–"))
+            action, keys = tok[k + 2][1], []
+        elif s == "KeyName" and k + 2 < len(tok) and tok[k + 1][1] == "NameProperty" and action:
+            keys.append(tok[k + 2][1])
+    if action and action not in seen:
+        binds.append((action, " / ".join(x for x in keys if x and x != "None") or "–"))
+    return vals, binds
+
+
 def _sl_files(gid, base=None):
     """(Dateiname klein, Pfad) aus den Live-Ordnern oder aus einem gespeicherten Profil."""
     if base:
@@ -2591,20 +2663,55 @@ def sl_detect(gid, base=None):
         g = _ue_summary(d)
         if g:
             groups.append(("Grafik", g))
+        if gid == "fortnite":
+            ctrl = []
+            if "bDisableMouseAcceleration" in d:
+                ctrl.append(("Mausbeschleunigung", tr("Aus") if d["bDisableMouseAcceleration"] == "True" else tr("An")))
+            binds = []
+            for name, path in files:
+                if name == "clientsettings.sav":
+                    vals, binds = parse_fortnite_sav(path)
+                    for k, lab in (("MouseSensitivityX", "Empfindlichkeit X"), ("MouseSensitivityY", "Empfindlichkeit Y"),
+                                   ("TargetingMouseSensitivityX", "Zielen (ADS)"), ("ScopedMouseSensitivityX", "Zielfernrohr")):
+                        if k in vals:
+                            ctrl.append((lab, "%.1f %%" % (vals[k] * 100)))
+                    if "bInvertMouse" in vals:
+                        ctrl.append(("Maus invertiert", tr("An") if vals["bInvertMouse"] else tr("Aus")))
+            if ctrl:
+                groups.append(("Maus", ctrl))
+            if binds:
+                groups.append(("Tastenbelegung", binds[:80]))
         if gid == "valorant":
             ctrl = []
             n_binds = 0
             for name, path in files:
                 if name == "riotusersettings.ini":
                     s = _read_text(path)
-                    m = re.search(r"MouseSensitivity\w*=([\d.]+)", s)
+                    for key, lab in (("MouseSensitivity", "Mausempfindlichkeit"), ("MouseSensitivityADS", "Empfindlichkeit beim Zielen"),
+                                     ("MouseSensitivityZoomed", "Empfindlichkeit Zoom")):
+                        m = re.search(r"::%s=([\d.]+)" % key, s)
+                        if m and not any(x[0] == lab for x in ctrl):
+                            ctrl.append((lab, "%.3f" % float(m.group(1))))
+                    m = re.search(r"::InvertMouse\w*=(\w+)", s)
                     if m:
-                        ctrl.append(("Mausempfindlichkeit", m.group(1)))
-                    n_binds += len(re.findall(r"(?:ActionMappings|AxisMappings|Bind)", s))
-            if n_binds:
-                ctrl.append(("Tastenbelegungen", str(n_binds)))
+                        ctrl.append(("Maus invertiert", tr(_ONOFF.get(m.group(1), m.group(1)))))
             if ctrl:
-                groups.append(("Steuerung", ctrl))
+                groups.append(("Maus", ctrl))
+            kb = []
+            for name, path in files:
+                if name == "backupkeybinds.json":
+                    try:
+                        js = json.loads(_read_text(path))
+                    except ValueError:
+                        continue
+                    for a in js.get("actionMappings", []):
+                        if a.get("characterName", "None") != "None" or a.get("key") in (None, "None"):
+                            continue
+                        mods = "+".join(m.capitalize() for m in ("shift", "ctrl", "alt") if a.get(m))
+                        kb.append((a.get("name", "?"), (mods + "+" if mods else "") + a["key"]))
+                    break
+            if kb:
+                groups.append(("Tastenbelegung (lokale Kopie)", kb[:80]))
         else:
             n_binds = sum(len(re.findall(r"(?:ActionMappings|AxisMappings)", _read_text(p)))
                           for n, p in files if n == "input.ini")
