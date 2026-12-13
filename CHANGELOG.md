@@ -3,6 +3,17 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.6
+[de]
+- Fix: Wallpaper Engine wird nicht mehr als Spiel erkannt. Das Ingame-Overlay springt nicht mehr an, das große Fenster wird nicht mehr ausgeblendet, FPS/Ping beziehen sich nicht mehr auf den Hintergrund, und der Spielmodus startet nicht wegen Wallpaper Engine. Erkannt werden alle Wallpaper-Engine-Programme (auch Web-, Video- und Anwendungs-Hintergründe, die Wallpaper Engine startet).
+- Fix: SoundID Reference (Sonarworks) wird ebenfalls nicht mehr als Spiel bzw. als FPS-Quelle erkannt.
+[en]
+- Fix: Wallpaper Engine is no longer detected as a game. The in-game overlay no longer pops up, the main window no longer hides, FPS/ping no longer refer to the wallpaper, and game mode no longer starts because of Wallpaper Engine. All Wallpaper Engine programs are recognized (including web, video and application wallpapers it starts).
+- Fix: SoundID Reference (Sonarworks) is no longer detected as a game or FPS source either.
+[ru]
+- Исправлено: Wallpaper Engine больше не определяется как игра. Внутриигровой оверлей больше не появляется, главное окно не скрывается, FPS/пинг не относятся к обоям, а игровой режим не запускается из-за Wallpaper Engine. Распознаются все программы Wallpaper Engine (включая веб-, видео- и программные обои, которые он запускает).
+- Исправлено: SoundID Reference (Sonarworks) также больше не определяется как игра или источник FPS.
+
 ## V6.5
 [de]
 - Enthält auch alle Neuerungen aus V6.4 (Spielmodus, Latenz-Verlauf, Profil-Export/Import, Apex/Overwatch 2/R6 Siege, Tweak-Sicherung).

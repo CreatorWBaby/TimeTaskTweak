@@ -33,8 +33,8 @@ import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.5"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.5 beta"; für das Release auf False
+APP_VERSION = "6.6"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.6 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -3393,7 +3393,7 @@ class GameBoost:
     def tick(self):
         procs = list_processes()
         games = game_exes()
-        running_game = next((n for n, _p in procs if n.lower() in games), None)
+        running_game = next((n for n, p in procs if n.lower() in games and not is_no_game_app(n, p)), None)
         if not gb_enabled() or not running_game:
             if self.changed or self.game:
                 self.restore()
@@ -3474,6 +3474,153 @@ def tweak_backup_load(path):
 import base64
 
 
+# --- V6.6: Wallpaper Engine ist kein Spiel ---
+# Wallpaper Engine rendert Hintergründe mit DirectX (RTSS misst dann "FPS" für wallpaper64.exe) und startet je nach
+# Hintergrund weitere Programme (Web-/Video-/Anwendungs-Hintergründe). Erkannt wird über:
+#   1. bekannte EXE-Namen, 2. Programm liegt im Wallpaper-Engine-Ordner, 3. Programm wurde von Wallpaper Engine gestartet.
+_WE_EXES = {"wallpaper32.exe", "wallpaper64.exe", "wallpaperservice32.exe", "wallpaperservice64.exe",
+            "webwallpaper32.exe", "webwallpaper64.exe", "edgewallpaper32.exe", "edgewallpaper64.exe",
+            "wallpaperui.exe", "ui32.exe",
+            "applicationwallpaperinject32.exe", "applicationwallpaperinject64.exe", "apputil32.exe", "apputil64.exe",
+            "winrtutil32.exe", "winrtutil64.exe", "diagnostics32.exe", "diagnostics64.exe",
+            "resourcecompiler32.exe", "resourcecompiler64.exe"}
+_WE_DIR_MARKS = ("\\wallpaper_engine\\", "\\wallpaper engine\\")
+_WE_CACHE = {}             # pid -> (Ergebnis, Zeit)
+_PARENTS = [0.0, {}]       # Zeit, {pid: (eltern-pid, exe-Name)}
+
+
+# Andere Programme, die RivaTuner als "3D-Programm" misst, die aber keine Spiele sind (V6.6).
+_NO_GAME_APPS = {"soundid reference.exe"}
+_NO_GAME_DIR_MARKS = ("\\sonarworks\\",)
+
+
+def is_no_game_app(name, pid=None):
+    """True für Wallpaper Engine und andere bekannte Nicht-Spiele (z. B. SoundID Reference)."""
+    if name and name.lower() in _NO_GAME_APPS:
+        return True
+    if is_wallpaper_engine(name, pid):
+        return True
+    if not pid:
+        return False
+    now = time.time()
+    hit = _NOGAME_CACHE.get(pid)
+    if hit and now - hit[1] < 30:
+        return hit[0]
+    p = _proc_path(pid).lower()
+    res = bool(p) and any(m in p for m in _NO_GAME_DIR_MARKS)
+    _NOGAME_CACHE[pid] = (res, now)
+    if len(_NOGAME_CACHE) > 500:
+        for q in [q for q, v in _NOGAME_CACHE.items() if now - v[1] > 30]:
+            _NOGAME_CACHE.pop(q, None)
+    return res
+
+
+_NOGAME_CACHE = {}
+
+
+def _proc_path(pid):
+    """Voller Pfad der EXE (leer, wenn kein Zugriff)."""
+    try:
+        k = kernel32
+        k.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+        k.OpenProcess.restype = wt.HANDLE
+        k.QueryFullProcessImageNameW.argtypes = [wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
+        k.QueryFullProcessImageNameW.restype = wt.BOOL
+        k.CloseHandle.argtypes = [wt.HANDLE]
+        h = k.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ""
+        try:
+            buf = ctypes.create_unicode_buffer(520)
+            size = wt.DWORD(520)
+            return buf.value if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) else ""
+        finally:
+            k.CloseHandle(h)
+    except Exception:
+        return ""
+
+
+class _PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [("dwSize", wt.DWORD), ("cntUsage", wt.DWORD), ("th32ProcessID", wt.DWORD),
+                ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wt.DWORD), ("cntThreads", wt.DWORD),
+                ("th32ParentProcessID", wt.DWORD), ("pcPriClassBase", ctypes.c_long), ("dwFlags", wt.DWORD),
+                ("szExeFile", ctypes.c_wchar * 260)]
+
+
+def _parent_map():
+    """{pid: (eltern-pid, exe-Name)} aller Prozesse, höchstens alle 5 s neu gelesen."""
+    now = time.time()
+    if now - _PARENTS[0] < 5 and _PARENTS[1]:
+        return _PARENTS[1]
+    res = {}
+    try:
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateToolhelp32Snapshot.restype = wt.HANDLE
+        k.CreateToolhelp32Snapshot.argtypes = [wt.DWORD, wt.DWORD]
+        k.Process32FirstW.argtypes = [wt.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k.Process32NextW.argtypes = [wt.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+        k.CloseHandle.argtypes = [wt.HANDLE]
+        snap = k.CreateToolhelp32Snapshot(0x2, 0)       # TH32CS_SNAPPROCESS
+        if snap and snap != wt.HANDLE(-1).value:
+            try:
+                e = _PROCESSENTRY32W()
+                e.dwSize = ctypes.sizeof(e)
+                ok = k.Process32FirstW(snap, ctypes.byref(e))
+                while ok:
+                    res[int(e.th32ProcessID)] = (int(e.th32ParentProcessID), e.szExeFile)
+                    ok = k.Process32NextW(snap, ctypes.byref(e))
+            finally:
+                k.CloseHandle(snap)
+    except Exception:
+        pass
+    _PARENTS[0], _PARENTS[1] = now, res
+    return res
+
+
+def _we_direct(name, pid):
+    if name and name.lower() in _WE_EXES:
+        return True
+    if pid:
+        p = _proc_path(pid).lower()
+        if p and any(m in p for m in _WE_DIR_MARKS):
+            return True
+    return False
+
+
+def is_wallpaper_engine(name, pid=None):
+    """True, wenn das Programm zu Wallpaper Engine gehört (auch von Wallpaper Engine gestartete Hintergründe).
+    Solche Programme gelten nie als Spiel und nie als 'Programm im Vordergrund'."""
+    if name and name.lower() in _WE_EXES:
+        return True
+    if not pid:
+        return False
+    now = time.time()
+    hit = _WE_CACHE.get(pid)
+    if hit and now - hit[1] < 30:
+        return hit[0]
+    res = _we_direct(name, pid)
+    if not res:                                         # Eltern-Kette (z. B. Anwendungs-Hintergründe)
+        pm = _parent_map()
+        cur, seen = pid, set()
+        for _ in range(4):
+            par = pm.get(cur)
+            if not par or not par[0] or par[0] in seen or par[0] == cur:
+                break
+            seen.add(cur)
+            cur = par[0]
+            pinfo = pm.get(cur)
+            if pinfo and pinfo[1].lower() in ("explorer.exe", "steam.exe", "services.exe", "svchost.exe"):
+                break
+            if _we_direct(pinfo[1] if pinfo else "", cur):
+                res = True
+                break
+    _WE_CACHE[pid] = (res, now)
+    if len(_WE_CACHE) > 500:
+        for p in [p for p, v in _WE_CACHE.items() if now - v[1] > 30]:
+            _WE_CACHE.pop(p, None)
+    return res
+
+
 _LAST_FG = [None, ""]      # pid, Name des letzten Vordergrund-Programms (ohne TimeTaskTweak selbst)
 _IGNORE_FG = {"explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
               "textinputhost.exe", "lockapp.exe"}
@@ -3492,7 +3639,8 @@ def foreground_proc():
         pid = int(pid.value)
         if pid and pid != os.getpid():
             name = _proc_name(pid)
-            if name and name.lower() not in _IGNORE_FG and name.lower() != "timetasktweak.exe":
+            if (name and name.lower() not in _IGNORE_FG and name.lower() != "timetasktweak.exe"
+                    and not is_wallpaper_engine(name, pid)):
                 _LAST_FG[0], _LAST_FG[1] = pid, name
     except Exception:
         pass
@@ -3561,7 +3709,12 @@ class RtssReader:
             fg, fgpid = struct.unpack_from("<2I", hdr, 64)
             if fg < asize and fgpid:
                 idx = fg
-        cands = [idx] if idx is not None else range(asize)
+        best = self._scan([idx] if idx is not None else range(asize), want_pid, aoff, esize)
+        if best is None and idx is not None:       # RTSS-Vordergrund war z. B. Wallpaper Engine -> alle prüfen
+            best = self._scan(range(asize), want_pid, aoff, esize)
+        return best[1:] + (best[0],) if best else None
+
+    def _scan(self, cands, want_pid, aoff, esize):
         best = None
         for i in cands:
             raw = ctypes.string_at(self._base + aoff + i * esize, 284)
@@ -3572,9 +3725,11 @@ class RtssReader:
             if t1 <= t0 or not frames:
                 continue
             if best is None or t1 > best[0]:
-                name = raw[4:264].split(b"\0", 1)[0].decode("latin-1")
-                best = (t1, re.split(r"[\\/]", name)[-1], pid, 1000.0 * frames / (t1 - t0), ft / 1000.0)
-        return best[1:] + (best[0],) if best else None
+                name = re.split(r"[\\/]", raw[4:264].split(b"\0", 1)[0].decode("latin-1"))[-1]
+                if is_no_game_app(name, pid):          # V6.6: Wallpaper Engine, SoundID usw. sind keine Spiele
+                    continue
+                best = (t1, name, pid, 1000.0 * frames / (t1 - t0), ft / 1000.0)
+        return best
 
 
 FPS_WINDOW = 60.0           # 1%-Lows über die letzten 60 Sekunden
@@ -3672,7 +3827,7 @@ class FpsMonitor:
             if len(fts) >= 100:
                 p99 = fts[min(len(fts) - 1, int(len(fts) * 0.99))]
                 low1 = 1000.0 / p99 if p99 > 0 else None
-            return {"app": self.app[0], "fps": self.cur_fps, "avg": self._avg_locked(), "low1": low1,
+            return {"app": self.app[0], "pid": self.app[1], "fps": self.cur_fps, "avg": self._avg_locked(), "low1": low1,
                     "drop": time.monotonic() < self.drop_until, "drops": self.drops}
 
 
@@ -4134,10 +4289,11 @@ class GameWatcher:
     def detect(self):
         games = game_exes()
         procs = list_processes()
-        g = next((n for n, _p in procs if n.lower() in games), None)
+        g = next((n for n, p in procs if n.lower() in games and not is_no_game_app(n, p)), None)
         if g is None and FPS_MON is not None:
             st = FPS_MON.stats()
-            if st and st["app"].lower() not in _NOT_GAMES and st["app"].lower() not in {x.lower() for x in gb_list()}:
+            if (st and st["app"].lower() not in _NOT_GAMES and st["app"].lower() not in {x.lower() for x in gb_list()}
+                    and not is_no_game_app(st["app"], st.get("pid"))):
                 g = st["app"]
         return g
 
