@@ -37,7 +37,7 @@ import bisect
 
 FROZEN = getattr(sys, "frozen", False)
 APP_VERSION = "6.7.2"
-APP_BETA = True          # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_BETA = False         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
