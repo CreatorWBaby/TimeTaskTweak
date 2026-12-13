@@ -520,6 +520,7 @@ TR.update({
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
     'Maus': ('Mouse', 'Мышь'),
+    'Sehr hoch': ('Very high', 'Очень высокое'),
     'Sichtfeld (FOV)': ('Field of view (FOV)', 'Поле зрения (FOV)'),
     'Fahrzeug-Empfindlichkeit': ('Vehicle sensitivity', 'Чувствительность в транспорте'),
     'Gesichert in Binärdateien': ('Saved in binary files', 'Сохранено в двоичных файлах'),
@@ -2364,16 +2365,39 @@ def _local(*parts):
     return os.path.join(os.environ.get("LOCALAPPDATA", ""), *parts)
 
 
-def _cs2_roots():
-    base = os.path.join(_steam_dir(), "userdata")
-    out = []
+def _steam_dirs():
+    """Steam-Ordner: aus der Registry und zusätzlich auf allen Laufwerken (z. B. A:\\Steam)."""
+    cands = [_steam_dir()]
     try:
-        for sid in os.listdir(base):
-            d = os.path.join(base, sid, "730", "local")
-            if os.path.isdir(d):
-                out.append(("steam_" + sid, d))
-    except OSError:
-        pass
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+    except Exception:
+        mask = 0
+    for i in range(26):
+        if mask & (1 << i):
+            drv = "%s:\\" % chr(65 + i)
+            for sub in ("Steam", r"Program Files (x86)\Steam", r"Program Files\Steam", r"Games\Steam"):
+                cands.append(os.path.join(drv, sub))
+    out, seen = [], set()
+    for d in cands:
+        key = os.path.normcase(os.path.normpath(d))
+        if key not in seen and os.path.isdir(os.path.join(d, "userdata")):
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+def _cs2_roots():
+    """Pro Steam-Konto der Ordner 730 (local = lokale Werte, remote = Steam-Cloud-Kopie)."""
+    out = []
+    for steam in _steam_dirs():
+        base = os.path.join(steam, "userdata")
+        try:
+            for sid in os.listdir(base):
+                d = os.path.join(base, sid, "730")
+                if os.path.isdir(os.path.join(d, "local")) or os.path.isdir(os.path.join(d, "remote")):
+                    out.append(("steam730_" + sid, d))
+        except OSError:
+            pass
     return out
 
 
@@ -2399,8 +2423,8 @@ SL_GAMES = {
         "name": "Counter-Strike 2",
         "procs": ["cs2.exe"],
         "roots": _cs2_roots,
-        "patterns": ["*.vcfg", "*.cfg", "cs2_video.txt"],
-        "note": "Gesichert werden Video-Einstellungen, Tastenbelegung und Konsolenwerte aller Steam-Konten. Steam-Cloud kann ältere Werte zurückspielen – ggf. Steam-Cloud für CS2 ausschalten.",
+        "patterns": ["*.vcfg", "*.vcfg_lastclouded", "*.cfg", "cs2_video.txt"],
+        "note": "Gesichert werden Video-Einstellungen, Maus, Tastenbelegung und Konsolenwerte aller Steam-Konten – lokal und die Steam-Cloud-Kopie. Steam zuerst schließen, dann anwenden.",
     },
     "valorant": {
         "name": "VALORANT",
@@ -2739,18 +2763,28 @@ def sl_detect(gid, base=None):
         g = []
         if video.get("setting.defaultres"):
             g.append(("Auflösung", "%s × %s" % (video["setting.defaultres"], video.get("setting.defaultresheight", "?"))))
-        for k, lab in (("setting.fullscreen", "Vollbild"), ("setting.mat_vsync", "VSync"),
+        if "setting.fullscreen" in video:
+            mode = "Vollbild" if video["setting.fullscreen"] == "1" else \
+                ("Fenster-Vollbild" if video.get("setting.nowindowborder") == "1" else "Fenster")
+            g.append(("Anzeigemodus", tr(mode)))
+        for k, lab in (("setting.mat_vsync", "VSync"), ("setting.videocfg_shadow_quality", "Schatten"),
+                       ("setting.videocfg_texture_detail", "Texturen"), ("setting.videocfg_particle_detail", "Effekte"),
                        ("setting.msaa_samples", "MSAA"), ("setting.shaderquality", "Shader-Qualität"),
                        ("setting.r_low_latency", "NVIDIA Reflex"), ("setting.r_texturefilteringquality", "Texturfilter")):
             if k in video:
                 v = video[k]
-                g.append((lab, tr(_ONOFF.get(v, v)) if lab in ("Vollbild", "VSync") else v))
+                if lab in ("VSync",):
+                    v = tr(_ONOFF.get(v, v))
+                elif lab in ("Schatten", "Texturen", "Effekte"):
+                    v = tr({"0": "Niedrig", "1": "Mittel", "2": "Hoch", "3": "Sehr hoch"}.get(v, v))
+                g.append((lab, v))
         if "fps_max" in conv:
             g.append(("FPS-Limit", tr("unbegrenzt") if conv["fps_max"] in ("0", "0.0") else conv["fps_max"]))
         if g:
             groups.append(("Grafik", g))
         c = []
         for k, lab in (("sensitivity", "Mausempfindlichkeit"), ("zoom_sensitivity_ratio", "Zoom-Empfindlichkeit"),
+                       ("m_yaw", "m_yaw"), ("m_rawinput", "Raw Input"),
                        ("volume", "Lautstärke"), ("cl_crosshairstyle", "Fadenkreuz-Stil"), ("cl_crosshaircolor", "Fadenkreuz-Farbe")):
             if k in conv:
                 c.append((lab, conv[k]))
