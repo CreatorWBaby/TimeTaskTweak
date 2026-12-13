@@ -5,6 +5,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
 ## V6.5
 [de]
+- Enthält auch alle Neuerungen aus V6.4 (Spielmodus, Latenz-Verlauf, Profil-Export/Import, Apex/Overwatch 2/R6 Siege, Tweak-Sicherung).
 - Neu: Ingame-Overlay wie bei NVIDIA: Startet ein Spiel, wird das große Fenster ausgeblendet und ein kleines Overlay in einer Ecke deiner Wahl eingeblendet – Standard (FPS, Ping, Maus) oder Erweitert (alle gewählten Werte inkl. Afterburner). Ein/aus per Hotkey (Strg+Umschalt+F9). Kein Eingriff ins Spiel, funktioniert bei Fenster- und randlosem Vollbild.
 - Neu: FPS, 1%-Lows und Ø im Overlay (aus RivaTuner/MSI Afterburner), mit Warnung bei FPS-Einbrüchen.
 - Neu: Temperatur-Warnung für GPU und CPU mit einstellbaren Grenzen.
@@ -22,6 +23,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Neu: Einrichtung von MSI Afterburner + RivaTuner bei der Installation (oder später im Programm): TimeTaskTweak öffnet die offizielle MSI-Seite, führt Schritt für Schritt durch das Setup (RivaTuner angehakt lassen), erkennt die fertige Installation und richtet den automatischen Start ohne Windows-Abfrage ein. Ein automatischer Download ist nicht möglich, weil der MSI-Server direkte Downloads blockiert.
 - Fix: Geführte Afterburner-Einrichtung zeigt den letzten Schritt als erledigt, den Text vollständig und meldet ehrlich, wenn RivaTuner fehlt.
 [en]
+- Also includes everything from V6.4 (game mode, latency history, profile export/import, Apex/Overwatch 2/R6 Siege, tweak backup).
 - New: in-game overlay like NVIDIA's: when a game starts, the main window hides and a small overlay appears in a corner of your choice – standard (FPS, ping, mouse) or extended (all chosen values incl. Afterburner). Toggle with a hotkey (Ctrl+Shift+F9). Does not touch the game; works in windowed and borderless fullscreen.
 - New: FPS, 1% lows and average in the overlay (from RivaTuner/MSI Afterburner), with a warning on FPS drops.
 - New: temperature warning for GPU and CPU with adjustable limits.
@@ -38,6 +40,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: temperature: with integrated graphics plus a graphics card, the graphics card is now measured, and the CPU temperature from Afterburner is shown.
 - New: setup of MSI Afterburner + RivaTuner during installation (or later in the program): TimeTaskTweak opens the official MSI page, guides you step by step through the setup (keep RivaTuner ticked), detects the finished installation and sets up the automatic start without the Windows prompt. An automatic download is not possible because the MSI server blocks direct downloads.
 [ru]
+- Также включает всё из V6.4 (игровой режим, история задержек, экспорт/импорт профилей, Apex/Overwatch 2/R6 Siege, резервная копия твиков).
 - Новое: игровой оверлей как у NVIDIA: при запуске игры главное окно скрывается, а в выбранном углу появляется маленький оверлей – стандартный (FPS, пинг, мышь) или расширенный (все выбранные значения, вкл. Afterburner). Вкл/выкл горячей клавишей (Ctrl+Shift+F9). Не вмешивается в игру; работает в оконном и безрамочном режиме.
 - Новое: FPS, 1% low и среднее в оверлее (из RivaTuner/MSI Afterburner) с предупреждением о просадках.
 - Новое: предупреждение о температуре GPU и CPU с настраиваемыми порогами.

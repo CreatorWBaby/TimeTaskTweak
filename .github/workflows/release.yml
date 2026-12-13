@@ -3,7 +3,6 @@ name: Build & Release
 on:
   push:
     tags: ["v*"]
-    branches: ["v6.5-beta"]
   workflow_dispatch:
 
 permissions:

@@ -34,7 +34,7 @@ from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
 APP_VERSION = "6.5"
-APP_BETA = True          # Testversionen: True -> Anzeige "V6.5 beta"; für das Release auf False
+APP_BETA = False         # Testversionen: True -> Anzeige "V6.5 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
