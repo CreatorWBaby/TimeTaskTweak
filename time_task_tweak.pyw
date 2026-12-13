@@ -6325,7 +6325,7 @@ class Overlay(RoundedWidget):
             geo = self._screen_geo()
             inner = scroll.widget()
             want = inner.sizeHint().height() if inner is not None else 300
-            outside = max(0, self.sizeHint().height() - pscroll.height())   # alles außer dem Panel
+            outside = max(0, self._content_height() - pscroll.height())     # alles außer dem Panel
             room = geo.height() - outside - 16                                # Platz fürs Panel
             other = max(0, panel.sizeHint().height() - scroll.height())       # Panel ohne Liste
             if room - other >= 220:
@@ -6336,11 +6336,44 @@ class Overlay(RoundedWidget):
                 # kleiner Bildschirm: Liste ganz zeigen und das ganze Panel scrollen
                 scroll.setFixedHeight(int(want))
                 pscroll.setFixedHeight(int(max(120, room)))
-        super().adjustSize()
+        self._fit_to_content()
+        self._sync_native_size()
         if keep is not None:          # Liste nicht unter dem Mauszeiger verrutschen lassen
             scroll.verticalScrollBar().setValue(keep)
             pscroll.verticalScrollBar().setValue(pkeep)
         self._keep_on_screen()
+
+    # V6.7.2: QWidget.adjustSize() rechnet Zeilen mit Zeilenumbruch (z. B. die lange Tastatur-Zeile) nicht
+    # mit ein. Das Fenster war dann ~15 px zu klein, Windows hat es selbst vergrößert, und Qts Größe passte
+    # nicht mehr zur echten Fenstergröße. Folge: das durchsichtige Fenster zeichnete sich nicht mehr neu,
+    # die App wirkte beim Schalten und nach den Einstellungen eingefroren.
+    def _content_height(self, w=None):
+        lay = self.layout()
+        w = w or max(self.minimumWidth(), self.sizeHint().width())
+        if lay is not None and lay.hasHeightForWidth():
+            return lay.totalHeightForWidth(w)
+        return self.sizeHint().height()
+
+    def _fit_to_content(self):
+        w = max(self.minimumWidth(), self.sizeHint().width())
+        h = max(self._content_height(w), self.minimumSizeHint().height())
+        if (w, h) != (self.width(), self.height()):
+            self.resize(w, h)
+
+    def _native_height(self):
+        try:
+            r = wt.RECT()
+            if ctypes.windll.user32.GetWindowRect(int(self.winId()), ctypes.byref(r)):
+                return round((r.bottom - r.top) / max(1.0, self.devicePixelRatioF()))
+        except Exception:
+            pass
+        return None
+
+    def _sync_native_size(self):
+        # Sicherheitsnetz: weicht die echte Fensterhöhe trotzdem ab, übernimmt Qt die echte Höhe.
+        nh = self._native_height()
+        if nh is not None and abs(nh - self.height()) > 1:
+            self.resize(self.width(), nh)
 
     def _keep_on_screen(self):
         if not self.isVisible():
@@ -6449,7 +6482,7 @@ class Overlay(RoundedWidget):
                 return True, 0
         except Exception:
             pass
-        return super().nativeEvent(event_type, message)
+        return False, 0          # alle anderen Nachrichten normal von Qt verarbeiten lassen
 
     def bring_to_front(self):
         self.setWindowOpacity(1.0)

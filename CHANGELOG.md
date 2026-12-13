@@ -5,18 +5,21 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
 ## V6.7.2
 [de]
+- Fix: Das Fenster fror gelegentlich ein: Schalter und Einstellungen wirkten, aber die Anzeige blieb stehen. Ursache war eine um wenige Pixel falsch berechnete Fensterhöhe (bei umgebrochenen Zeilen). Die Höhe wird jetzt richtig berechnet und mit der echten Fenstergröße abgeglichen.
 - Neu: Die Abfragerate der Tastatur wird bei USB-Tastaturen (auch mit Funk-Empfänger) direkt aus dem Gerät gelesen. Sie steht sofort da, ohne Tippen, und ist auf jedem PC gleich genau. Bisher wurde sie aus den Abständen zwischen Tastendrücken geschätzt, das hing von PC, Tippweise und Tastatur ab.
 - Fix: Gaming-Tastaturen, die sich über mehrere Kanäle melden (z. B. 6-Tasten- und N-Tasten-Modus), werden als eine Tastatur gezählt. Virtuelle Tastaturen von Programmen werden ignoriert.
 - Bei Bluetooth- und PS/2-Tastaturen wird wie bisher gemessen (mehrere Tasten zugleich drücken).
 - Neu: TimeTaskTweak kann nicht mehr doppelt geöffnet werden. Ein zweiter Start holt das laufende Fenster nach vorne, auch aus dem Infobereich.
 - Neu: Hängt das Programmfenster länger als 4 Sekunden, wird automatisch festgehalten, woran es hängt (%APPDATA%\TimeTaskTweak\freeze_log.txt). Damit lassen sich seltene Hänger gezielt beheben.
 [en]
+- Fix: The window occasionally froze: switches and settings took effect, but the display stopped updating. The cause was a window height miscalculated by a few pixels (with wrapped lines). The height is now calculated correctly and matched with the real window size.
 - New: For USB keyboards (including wireless receivers) the polling rate is read directly from the device. It shows instantly, without typing, and is equally accurate on every PC. Before, it was estimated from the gaps between key presses, which depended on the PC, typing style and keyboard.
 - Fix: Gaming keyboards that report over several channels (e.g. 6-key and N-key mode) are counted as one keyboard. Virtual keyboards created by software are ignored.
 - Bluetooth and PS/2 keyboards are still measured (press several keys at once).
 - New: TimeTaskTweak can no longer be opened twice. Starting it again brings the running window to the front, also from the tray.
 - New: If the program window hangs for more than 4 seconds, the cause is recorded automatically (%APPDATA%\TimeTaskTweak\freeze_log.txt), so rare hangs can be fixed.
 [ru]
+- Исправлено: окно иногда «зависало»: переключатели и настройки срабатывали, но изображение не обновлялось. Причина — высота окна, рассчитанная с ошибкой в несколько пикселей (при переносе строк). Теперь высота считается правильно и сверяется с реальным размером окна.
 - Новое: у USB-клавиатур (в том числе с беспроводным приёмником) частота опроса читается прямо из устройства. Она видна сразу, без нажатий, и одинаково точна на любом ПК. Раньше она оценивалась по интервалам между нажатиями и зависела от ПК, манеры печати и клавиатуры.
 - Исправлено: игровые клавиатуры, которые передают данные по нескольким каналам (например, режимы 6 клавиш и N клавиш), считаются одной клавиатурой. Виртуальные клавиатуры программ игнорируются.
 - Клавиатуры Bluetooth и PS/2 по-прежнему измеряются (нажмите несколько клавиш одновременно).
