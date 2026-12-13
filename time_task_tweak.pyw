@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.7"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.7.1"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -4900,6 +4900,14 @@ QComboBox QAbstractItemView { background: #1b1e27; color: #e8ecf4; border: 1px s
 QLineEdit { background: rgba(0,0,0,0.35); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
             border-radius: 8px; padding: 5px 10px; font: 12px 'Segoe UI'; }
 """
+SCROLL_CSS = ("QScrollArea { background: transparent; border: none; }"
+              "QWidget#inner { background: transparent; }"
+              "QScrollBar:vertical { background: rgba(255,255,255,0.06); width: 12px; margin: 0;"
+              " border-radius: 6px; }"
+              "QScrollBar::handle:vertical { background: rgba(255,255,255,0.40);"
+              " border-radius: 4px; min-height: 24px; }"
+              "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+              "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
 SPIN_CSS = ""          # Pfeile der Zahlenfelder, wird von install_ui_assets() gefüllt
 RED, GREEN, GRAY = QColor("#e5484d"), QColor("#2ecc71"), QColor("#4a4f5c")
 
@@ -5410,14 +5418,7 @@ class Overlay(RoundedWidget):
         self.scroll.setFrameShape(QFrame.NoFrame)
         avail_h = QGuiApplication.primaryScreen().availableGeometry().height()
         self.scroll.setFixedHeight(max(150, min(300, avail_h - 560)))
-        self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }"
-                                  "QWidget#inner { background: transparent; }"
-                                  "QScrollBar:vertical { background: rgba(255,255,255,0.06); width: 12px; margin: 0;"
-                                  " border-radius: 6px; }"
-                                  "QScrollBar::handle:vertical { background: rgba(255,255,255,0.40);"
-                                  " border-radius: 4px; min-height: 24px; }"
-                                  "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-                                  "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
+        self.scroll.setStyleSheet(SCROLL_CSS)
         inner = QWidget()
         inner.setObjectName("inner")
         il = QVBoxLayout(inner)
@@ -5461,8 +5462,19 @@ class Overlay(RoundedWidget):
         self.log.setStyleSheet("background: rgba(0,0,0,0.35); color:#cfd6e4; border:none; "
                                "border-radius:8px; font: 11px 'Consolas';")
         pl.addWidget(self.log)
-        self.panel.setVisible(False)
-        lay.addWidget(self.panel)
+        # V6.7.1: Ist der Bildschirm zu niedrig (z. B. Laptop mit 125-150 % Skalierung), passt das Panel
+        # nicht ganz aufs Fenster. Dann scrollt das ganze Panel (adjustSize), sonst nur die Schalter-Liste.
+        self.panel.setObjectName("panelw")
+        self.panel.setStyleSheet("QWidget#panelw { background: transparent; }")
+        self.pscroll = QScrollArea()
+        self.pscroll.setWidgetResizable(True)
+        self.pscroll.setFrameShape(QFrame.NoFrame)
+        self.pscroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.pscroll.setStyleSheet(SCROLL_CSS)
+        self.pscroll.setWidget(self.panel)
+        self.pscroll.viewport().setStyleSheet("background: transparent;")
+        self.pscroll.setVisible(False)
+        lay.addWidget(self.pscroll)
 
         credit = QLabel("Coded by %s  ·  V%s" % (AUTHOR, VERSION_LABEL))
         credit.setAlignment(Qt.AlignRight)
@@ -6050,17 +6062,28 @@ class Overlay(RoundedWidget):
     def adjustSize(self):
         scroll = getattr(self, "scroll", None)
         panel = getattr(self, "panel", None)
+        pscroll = getattr(self, "pscroll", None)
         keep = scroll.verticalScrollBar().value() if scroll is not None else None
-        if scroll is not None and panel is not None and panel.isVisible():
+        pkeep = pscroll.verticalScrollBar().value() if pscroll is not None else None
+        if scroll is not None and pscroll is not None and pscroll.isVisible():
             geo = self._screen_geo()
             inner = scroll.widget()
             want = inner.sizeHint().height() if inner is not None else 300
-            rest = max(0, self.sizeHint().height() - scroll.height())
-            room = geo.height() - rest - 16
-            scroll.setFixedHeight(int(max(110, min(want, room, 560))))
+            outside = max(0, self.sizeHint().height() - pscroll.height())   # alles außer dem Panel
+            room = geo.height() - outside - 16                                # Platz fürs Panel
+            other = max(0, panel.sizeHint().height() - scroll.height())       # Panel ohne Liste
+            if room - other >= 220:
+                # genug Platz: nur die Liste scrollt, Knöpfe bleiben sichtbar
+                scroll.setFixedHeight(int(max(110, min(want, room - other, 560))))
+                pscroll.setFixedHeight(int(min(room, other + scroll.height())))
+            else:
+                # kleiner Bildschirm: Liste ganz zeigen und das ganze Panel scrollen
+                scroll.setFixedHeight(int(want))
+                pscroll.setFixedHeight(int(max(120, room)))
         super().adjustSize()
         if keep is not None:          # Liste nicht unter dem Mauszeiger verrutschen lassen
             scroll.verticalScrollBar().setValue(keep)
+            pscroll.verticalScrollBar().setValue(pkeep)
         self._keep_on_screen()
 
     def _keep_on_screen(self):
@@ -6074,8 +6097,8 @@ class Overlay(RoundedWidget):
             self.move(x, y)
 
     def toggle_panel(self):
-        show = not self.panel.isVisible()
-        self.panel.setVisible(show)
+        show = not self.pscroll.isVisible()
+        self.pscroll.setVisible(show)
         self.btn_tweaks.setText("Tweaks ▴" if show else "Tweaks ▾")
         QTimer.singleShot(0, self.adjustSize)
 

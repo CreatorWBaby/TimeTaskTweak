@@ -3,6 +3,14 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.7.1
+[de]
+- Fix: Auf Laptops und Bildschirmen mit wenig Höhe (z. B. 1366×768 oder Full HD mit 125–150 % Skalierung) passte das Tweaks-Panel nicht ins Fenster, die Schalter-Liste lag teilweise außerhalb des Bildschirms und ließ sich nicht scrollen. Jetzt scrollt in dem Fall das ganze Panel, und das Fenster bleibt immer auf dem Bildschirm.
+[en]
+- Fix: On laptops and short screens (e.g. 1366×768 or Full HD at 125–150 % scaling) the Tweaks panel did not fit, the switch list was partly off screen and could not be scrolled. Now the whole panel scrolls in that case and the window always stays on screen.
+[ru]
+- Исправлено: на ноутбуках и невысоких экранах (например, 1366×768 или Full HD с масштабом 125–150 %) панель твиков не помещалась, список переключателей частично уходил за экран и не прокручивался. Теперь в этом случае прокручивается вся панель, а окно всегда остаётся на экране.
+
 ## V6.7
 [de]
 - Fix: Maus-Polling-Rate auf anderen PCs und Mäusen. Bisher wurde aus den schnellsten Abständen zwischen zwei Mausberichten gerechnet; auf PCs, die die Berichte unregelmäßig verarbeiten (ausgelastet, langsamer, andere Treiber), kamen dadurch zu hohe oder springende Werte heraus (z. B. 1300 Hz statt 1000 Hz). Jetzt wird zusätzlich gezählt, wie viele Berichte pro Zeitfenster ankommen, und das Ergebnis auf die übliche Rate (125/250/500/1000/2000/4000/8000 Hz) gerundet.
