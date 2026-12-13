@@ -33,7 +33,7 @@ import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.1"
+APP_VERSION = "6.2"
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
@@ -406,6 +406,17 @@ TR.update({
     "Beenden": ("Quit", "Выход"),
     "TimeTaskTweak läuft im Hintergrund. Rechtsklick auf das Symbol: Anzeigen oder Beenden.": ("TimeTaskTweak keeps running in the background. Right-click the icon: show or quit.", "TimeTaskTweak работает в фоне. Правый клик по значку: показать или выйти."),
     "In den Hintergrund (Infobereich)": ("To background (system tray)", "В фон (область уведомлений)"),
+})
+
+TR.update({
+    "Afterburner:": ("Afterburner:", "Afterburner:"),
+    "Lüfter": ("Fan", "Вент."),
+    "Werte aus MSI Afterburner (nur sichtbar, solange Afterburner läuft).\n"
+    "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest.":
+        ("Values from MSI Afterburner (only shown while Afterburner is running).\n"
+         "Choose which values exist in Afterburner under Settings › Monitoring.",
+         "Значения из MSI Afterburner (видны, только пока Afterburner запущен).\n"
+         "Какие значения доступны, задаётся в Afterburner: Настройки › Мониторинг."),
 })
 
 
@@ -1982,6 +1993,87 @@ def _reg_set(name, value):
 
 
 # ---------------------------------------------------------------------------
+# MSI Afterburner: Werte aus dem Shared Memory "MAHMSharedMemory" lesen
+# ---------------------------------------------------------------------------
+class AfterburnerReader:
+    """Liest die Überwachungswerte von MSI Afterburner (nur lesend).
+    read() gibt {Quellname: (Wert, Einheit, GPU-Index)} zurück, oder None, wenn Afterburner nicht läuft."""
+    NAME = "MAHMSharedMemory"
+    SIGNATURE = 0x4D41484D          # "MAHM"
+    DEAD = 0xDEAD                   # Afterburner wurde beendet
+    FILE_MAP_READ = 0x0004
+    _STR = 260                      # MAX_PATH
+
+    def __init__(self):
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._open = k32.OpenFileMappingW
+        self._open.restype = wt.HANDLE
+        self._open.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
+        self._map = k32.MapViewOfFile
+        self._map.restype = ctypes.c_void_p
+        self._map.argtypes = [wt.HANDLE, wt.DWORD, wt.DWORD, wt.DWORD, ctypes.c_size_t]
+        self._unmap = k32.UnmapViewOfFile
+        self._unmap.argtypes = [ctypes.c_void_p]
+        self._close = k32.CloseHandle
+        self._close.argtypes = [wt.HANDLE]
+
+    def read(self):
+        h = self._open(self.FILE_MAP_READ, False, self.NAME)
+        if not h:
+            return None
+        try:
+            base = self._map(h, self.FILE_MAP_READ, 0, 0, 0)
+            if not base:
+                return None
+            try:
+                sig, _ver, hsize, n, esize = struct.unpack_from("<5I", ctypes.string_at(base, 20))
+                if sig == self.DEAD or sig != self.SIGNATURE or not (0 < n < 1024) or esize < 5 * self._STR + 24:
+                    return None
+                raw = ctypes.string_at(base + hsize, n * esize)
+            finally:
+                self._unmap(base)
+        finally:
+            self._close(h)
+        out = {}
+        for i in range(n):
+            o = i * esize
+            name = raw[o:o + self._STR].split(b"\0", 1)[0].decode("latin-1").strip()
+            unit = raw[o + self._STR:o + 2 * self._STR].split(b"\0", 1)[0].decode("latin-1").strip()
+            val, = struct.unpack_from("<f", raw, o + 5 * self._STR)
+            gpu, = struct.unpack_from("<I", raw, o + 5 * self._STR + 16)
+            if not name or val != val or abs(val) >= 1e37:      # NaN / FLT_MAX = kein Wert
+                continue
+            out.setdefault(name.lower(), (val, unit, gpu))
+        return out
+
+
+def afterburner_text(vals):
+    """Hauptwert + Detailzeile für das Overlay. Fehlende Werte werden weggelassen."""
+    def get(*names):
+        for nm in names:
+            if nm in vals:
+                return vals[nm][0]
+        return None
+
+    def fmt(v, f, unit):
+        return (f % v) + unit if v is not None else None
+
+    main = [fmt(get("gpu temperature"), "%.0f", " °C"),
+            fmt(get("gpu usage"), "%.0f", " %"),
+            fmt(get("core clock"), "%.0f", " MHz")]
+    fan = get("fan speed")
+    detail = [fmt(get("memory clock"), "Mem %.0f", " MHz"),
+              fmt(get("memory usage"), "VRAM %.0f", " MB"),
+              (tr("Lüfter") + " %.0f %%" % fan) if fan is not None else None,
+              fmt(get("power"), "%.0f", " W") if vals.get("power", (0, ""))[1].upper() == "W" else
+              fmt(get("power"), "Power %.0f", " %"),
+              fmt(get("framerate"), "%.0f", " FPS"),
+              fmt(get("cpu temperature"), "CPU %.0f", " °C"),
+              fmt(get("cpu usage"), "CPU %.0f", " %")]
+    return " · ".join(x for x in main if x), " · ".join(x for x in detail if x)
+
+
+# ---------------------------------------------------------------------------
 # GUI (PySide6)
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
@@ -2273,6 +2365,15 @@ class Overlay(RoundedWidget):
         for w in (self.lbl_mouse, self.lbl_key, self.lbl_gpu):
             lay.addWidget(w)
 
+        # --- MSI Afterburner (nur sichtbar, solange Afterburner läuft) ---
+        self.ab = AfterburnerReader()
+        self.ab_tick = 0
+        self.lbl_ab = self._value_label()
+        self.lbl_ab.setToolTip(tr("Werte aus MSI Afterburner (nur sichtbar, solange Afterburner läuft).\n"
+                                  "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest."))
+        self.lbl_ab.hide()
+        lay.addWidget(self.lbl_ab)
+
         # --- Internet-Latenz für ausgewählte Anwendung ---
         self.net = NetMonitor()
         self.lbl_net = self._value_label()
@@ -2496,7 +2597,26 @@ class Overlay(RoundedWidget):
             val, extra = "–", ""
         self.lbl_gpu.setText(self._row("GPU:", val, extra) +
                              "<br><span style='color:#6b7385; font-size:11px'>%s</span>" % self.gpu_name)
+        self._refresh_ab()
         self._refresh_net()
+
+    def _refresh_ab(self):
+        self.ab_tick = (self.ab_tick + 1) % 5          # alle 0,5 s reicht
+        if self.ab_tick:
+            return
+        try:
+            vals = self.ab.read()
+        except Exception:
+            vals = None
+        main, detail = afterburner_text(vals) if vals else ("", "")
+        show = bool(main or detail)
+        if show:
+            self.lbl_ab.setText(self._row(tr("Afterburner:"), main or "–") +
+                                ("<br><span style='color:#6b7385; font-size:11px'>%s</span>" % html.escape(detail)
+                                 if detail else ""))
+        if show == self.lbl_ab.isHidden():
+            self.lbl_ab.setVisible(show)
+            QTimer.singleShot(0, self.adjustSize)
 
     def _refresh_net(self):
         st = self.net.stats()

@@ -1,4 +1,4 @@
-# TimeTaskTweak 6.1
+# TimeTaskTweak 6.2
 
 Kleines Always-on-top-Overlay für Windows, das **Maus-**, **Tastatur-** und **GPU-Latenz** anzeigt – plus Tweaks, mit denen man die Latenz direkt im Programm senken (und wieder zurücksetzen) kann.
 
@@ -20,6 +20,7 @@ Windows SmartScreen oder dein Virenscanner können bei neuen, unsignierten Progr
 - Internet-Latenz (Ping, Ø, Jitter, Verlust) für eine **ausgewählte Anwendung**, für das Internet allgemein oder für ein eigenes Ziel
 - Start-Animation mit sanftem Übergang ins Programmfenster
 - **Updates über GitHub**: sucht beim Start nach neuen Versionen, zeigt die Patch Notes und installiert auf Wunsch direkt
+- **MSI Afterburner**: läuft Afterburner, zeigt das Overlay zusätzlich GPU-Temperatur, -Auslastung, Takt, VRAM, Lüfter, Power, FPS und CPU-Werte (nur lesend; welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest)
 - Läuft im Hintergrund mit Symbol im Infobereich; ✕ blendet das Overlay nur aus
 - **Tweaks** (Knopf „Tweaks ▾“): jeder Tweak ist ein eigener Schalter – **rot = aus, grün = an** – mit Sicherung der Originalwerte; beim **Darüberfahren mit der Maus** erklärt ein Hover-Text genau, was der Schalter ändert und was „aus“ bewirkt; „Alle an“ / „Alle aus“ für alles auf einmal:
   - Mausbeschleunigung aus, schnellste Tastaturwiederholung, Spielmodus an, Game-DVR aus
@@ -48,7 +49,7 @@ build.bat
 
 Erzeugt `dist\TimeTaskTweak.exe` und – falls [Inno Setup 6](https://jrsoftware.org/isdl.php) installiert ist – `installer_output\TimeTaskTweak_Installer.exe`.
 
-Beim Pushen eines Tags wie `v6.1` baut GitHub Actions beides automatisch und legt es als Release ab.
+Beim Pushen eines Tags wie `v6.2` baut GitHub Actions beides automatisch und legt es als Release ab.
 
 ## Lizenz
 

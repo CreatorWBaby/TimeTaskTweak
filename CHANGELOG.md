@@ -3,6 +3,14 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.2
+[de]
+- Neu: MSI-Afterburner-Werte im Overlay (GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, Power, FPS, CPU), sichtbar, solange Afterburner läuft.
+[en]
+- New: MSI Afterburner values in the overlay (GPU temperature, usage, clock, VRAM, fan, power, FPS, CPU), shown while Afterburner is running.
+[ru]
+- Новое: значения MSI Afterburner в оверлее (температура, загрузка и частота GPU, видеопамять, вентилятор, мощность, FPS, CPU), видны, пока Afterburner запущен.
+
 ## V6.1
 [de]
 - Neu: Update über GitHub – das Programm sucht beim Start nach neuen Versionen und zeigt die Patch Notes.
