@@ -6,10 +6,13 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 ## V6.2
 [de]
 - Neu: MSI-Afterburner-Werte im Overlay (GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, Power, FPS, CPU), sichtbar, solange Afterburner läuft.
+- Installer: Eine bereits installierte Version wird vor der Installation automatisch deinstalliert (deine Tweaks bleiben erhalten).
 [en]
 - New: MSI Afterburner values in the overlay (GPU temperature, usage, clock, VRAM, fan, power, FPS, CPU), shown while Afterburner is running.
+- Installer: an already installed version is uninstalled automatically before installing (your tweaks are kept).
 [ru]
 - Новое: значения MSI Afterburner в оверлее (температура, загрузка и частота GPU, видеопамять, вентилятор, мощность, FPS, CPU), видны, пока Afterburner запущен.
+- Установщик: уже установленная версия автоматически удаляется перед установкой (ваши твики сохраняются).
 
 ## V6.1
 [de]

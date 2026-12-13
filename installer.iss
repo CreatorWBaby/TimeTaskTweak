@@ -83,13 +83,53 @@ begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
+const
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B3F1C2D4-7A55-4E0B-9C1E-5D2A8F6E1A11}_is1';
+
+var
+  SavedLastVersion: String;
+
+// Uninstall-Befehl einer bereits installierten Version suchen (Benutzer- oder Systeminstallation)
+function GetOldUninstaller(var Cmd: String): Boolean;
+begin
+  Cmd := '';
+  if not RegQueryStringValue(HKCU, UninstKey, 'UninstallString', Cmd) then
+    RegQueryStringValue(HKLM, UninstKey, 'UninstallString', Cmd);
+  Cmd := RemoveQuotes(Cmd);
+  Result := (Cmd <> '') and FileExists(Cmd);
+end;
+
+// Vor der Installation: vorhandene Version (älter, neuer oder gleich) zuerst deinstallieren
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Cmd: String;
+  rc: Integer;
+begin
+  Result := '';
+  if GetOldUninstaller(Cmd) then
+  begin
+    // "Zuletzt gesehene Version" merken, damit nach dem Update die Patch Notes erscheinen
+    RegQueryStringValue(HKCU, 'Software\TimeTaskTweak', 'LastVersion', SavedLastVersion);
+    Exec('taskkill', '/IM {#MyAppExeName} /F /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    Exec(Cmd, '/VERYSILENT /NORESTART /KEEPTWEAKS=1', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and (SavedLastVersion <> '') then
+    RegWriteStringValue(HKCU, 'Software\TimeTaskTweak', 'LastVersion', SavedLastVersion);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   rc: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
-    if MsgBox(CustomMessage('RevertAsk'), mbConfirmation, MB_YESNO) = IDYES then
+    // Beim automatischen Deinstallieren durch einen neuen Installer bleiben Tweaks und Sicherung erhalten
+    if (ExpandConstant('{param:KEEPTWEAKS|0}') <> '1') and
+       (MsgBox(CustomMessage('RevertAsk'), mbConfirmation, MB_YESNO) = IDYES) then
     begin
       Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--revert-all', '', SW_HIDE, ewWaitUntilTerminated, rc);
       DelTree(ExpandConstant('{userappdata}\TimeTaskTweak'), True, True, True);

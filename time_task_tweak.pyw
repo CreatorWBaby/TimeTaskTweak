@@ -411,11 +411,12 @@ TR.update({
 TR.update({
     "Afterburner:": ("Afterburner:", "Afterburner:"),
     "Lüfter": ("Fan", "Вент."),
-    "Werte aus MSI Afterburner (nur sichtbar, solange Afterburner läuft).\n"
+    "nicht gestartet": ("not running", "не запущен"),
+    "Werte aus MSI Afterburner.\nStarte Afterburner, dann erscheinen hier Temperatur, Auslastung, Takt usw.\n"
     "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest.":
-        ("Values from MSI Afterburner (only shown while Afterburner is running).\n"
+        ("Values from MSI Afterburner.\nStart Afterburner and temperature, usage, clock etc. appear here.\n"
          "Choose which values exist in Afterburner under Settings › Monitoring.",
-         "Значения из MSI Afterburner (видны, только пока Afterburner запущен).\n"
+         "Значения из MSI Afterburner.\nЗапустите Afterburner, и здесь появятся температура, загрузка, частота и т. д.\n"
          "Какие значения доступны, задаётся в Afterburner: Настройки › Мониторинг."),
 })
 
@@ -2043,16 +2044,33 @@ class AfterburnerReader:
             gpu, = struct.unpack_from("<I", raw, o + 5 * self._STR + 16)
             if not name or val != val or abs(val) >= 1e37:      # NaN / FLT_MAX = kein Wert
                 continue
-            out.setdefault(name.lower(), (val, unit, gpu))
+            name = re.sub(r"^gpu\d+ ", "gpu ", name.lower())      # Multi-GPU: "GPU1 temperature" -> "gpu temperature"
+            out.setdefault(name, {}).setdefault(gpu, (val, unit))
         return out
 
 
 def afterburner_text(vals):
-    """Hauptwert + Detailzeile für das Overlay. Fehlende Werte werden weggelassen."""
+    """Hauptwert + Detailzeile für das Overlay. Fehlende Werte werden weggelassen.
+    Bei mehreren Grafikkarten (z. B. iGPU + Grafikkarte) wird die mit dem höchsten Speicher-/Kerntakt genommen."""
+    def per_gpu(nm):            # "core clock" oder bei Multi-GPU "gpu core clock"
+        return vals.get(nm) or vals.get("gpu " + nm) or {}
+
+    gpus = set(g for per in vals.values() for g in per)
+    def score(g):
+        return tuple(per_gpu(n).get(g, (0, ""))[0] for n in ("memory usage", "core clock", "usage"))
+    best = max(gpus, key=score) if gpus else 0
+
+    def entry(nm):
+        per = per_gpu(nm)
+        if not per:
+            return None
+        return per.get(best) or next(iter(per.values()))
+
     def get(*names):
         for nm in names:
-            if nm in vals:
-                return vals[nm][0]
+            e = entry(nm)
+            if e:
+                return e[0]
         return None
 
     def fmt(v, f, unit):
@@ -2065,7 +2083,7 @@ def afterburner_text(vals):
     detail = [fmt(get("memory clock"), "Mem %.0f", " MHz"),
               fmt(get("memory usage"), "VRAM %.0f", " MB"),
               (tr("Lüfter") + " %.0f %%" % fan) if fan is not None else None,
-              fmt(get("power"), "%.0f", " W") if vals.get("power", (0, ""))[1].upper() == "W" else
+              fmt(get("power"), "%.0f", " W") if (entry("power") or (0, ""))[1].upper() == "W" else
               fmt(get("power"), "Power %.0f", " %"),
               fmt(get("framerate"), "%.0f", " FPS"),
               fmt(get("cpu temperature"), "CPU %.0f", " °C"),
@@ -2365,13 +2383,13 @@ class Overlay(RoundedWidget):
         for w in (self.lbl_mouse, self.lbl_key, self.lbl_gpu):
             lay.addWidget(w)
 
-        # --- MSI Afterburner (nur sichtbar, solange Afterburner läuft) ---
+        # --- MSI Afterburner (Werte aus dem Afterburner-Shared-Memory) ---
         self.ab = AfterburnerReader()
         self.ab_tick = 0
         self.lbl_ab = self._value_label()
-        self.lbl_ab.setToolTip(tr("Werte aus MSI Afterburner (nur sichtbar, solange Afterburner läuft).\n"
+        self.lbl_ab.setToolTip(tr("Werte aus MSI Afterburner.\nStarte Afterburner, dann erscheinen hier Temperatur, Auslastung, Takt usw.\n"
                                   "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest."))
-        self.lbl_ab.hide()
+        self.lbl_ab.setText(self._row(tr("Afterburner:"), "…"))
         lay.addWidget(self.lbl_ab)
 
         # --- Internet-Latenz für ausgewählte Anwendung ---
@@ -2609,14 +2627,18 @@ class Overlay(RoundedWidget):
         except Exception:
             vals = None
         main, detail = afterburner_text(vals) if vals else ("", "")
-        show = bool(main or detail)
-        if show:
-            self.lbl_ab.setText(self._row(tr("Afterburner:"), main or "–") +
-                                ("<br><span style='color:#6b7385; font-size:11px'>%s</span>" % html.escape(detail)
-                                 if detail else ""))
-        if show == self.lbl_ab.isHidden():
-            self.lbl_ab.setVisible(show)
-            QTimer.singleShot(0, self.adjustSize)
+        if main or detail:
+            txt = (self._row(tr("Afterburner:"), main or "–") +
+                   ("<br><span style='color:#6b7385; font-size:11px'>%s</span>" % html.escape(detail)
+                    if detail else ""))
+        else:
+            txt = ("<span style='color:#6b7385'>%s&nbsp;&nbsp;%s</span>" %
+                   (tr("Afterburner:"), tr("nicht gestartet")))
+        if txt != self.lbl_ab.text():
+            lines_changed = txt.count("<br>") != self.lbl_ab.text().count("<br>")
+            self.lbl_ab.setText(txt)
+            if lines_changed:
+                QTimer.singleShot(0, self.adjustSize)
 
     def _refresh_net(self):
         st = self.net.stats()
