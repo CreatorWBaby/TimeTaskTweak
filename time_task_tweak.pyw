@@ -423,6 +423,26 @@ TR.update({
     "Afterburner:": ("Afterburner:", "Afterburner:"),
     "Lüfter": ("Fan", "Вент."),
     "nicht gestartet": ("not running", "не запущен"),
+    "Diese Einstellungen werden bei jedem Start von TimeTaskTweak angewendet.": ("These settings are applied every time TimeTaskTweak starts.", "Эти настройки применяются при каждом запуске TimeTaskTweak."),
+    "Afterburner-Programm:": ("Afterburner program:", "Программа Afterburner:"),
+    "nicht gefunden – bitte auswählen": ("not found – please select", "не найдено – выберите файл"),
+    "Durchsuchen …": ("Browse …", "Обзор …"),
+    "Afterburner-Werte im Overlay anzeigen": ("Show Afterburner values in overlay", "Показывать значения Afterburner в оверлее"),
+    "Afterburner mit TimeTaskTweak starten": ("Start Afterburner with TimeTaskTweak", "Запускать Afterburner вместе с TimeTaskTweak"),
+    "Profil beim Start anwenden:": ("Apply profile on start:", "Применять профиль при запуске:"),
+    "keins": ("none", "нет"),
+    "Profil %d": ("Profile %d", "Профиль %d"),
+    "Takt, Power-Limit und Lüfterkurve stellst du in Afterburner ein und speicherst sie dort als Profil 1–5. TimeTaskTweak lädt dieses Profil dann bei jedem Start.\nAfterburner braucht Administratorrechte: Windows fragt deshalb beim Start nach, außer TimeTaskTweak läuft selbst als Administrator.":
+        ("Set clocks, power limit and fan curve in Afterburner and save them there as profile 1–5. TimeTaskTweak then loads that profile on every start.\nAfterburner needs administrator rights, so Windows asks on start unless TimeTaskTweak itself runs as administrator.",
+         "Частоты, лимит мощности и кривую вентилятора настройте в Afterburner и сохраните там как профиль 1–5. TimeTaskTweak будет загружать этот профиль при каждом запуске.\nAfterburner требует прав администратора, поэтому Windows спросит при запуске, если TimeTaskTweak не запущен от имени администратора."),
+    "Jetzt anwenden": ("Apply now", "Применить сейчас"),
+    "Speichern": ("Save", "Сохранить"),
+    "Abbrechen": ("Cancel", "Отмена"),
+    "Status: Afterburner läuft ✓": ("Status: Afterburner is running ✓", "Статус: Afterburner запущен ✓"),
+    "Status: Afterburner ist installiert, läuft aber nicht": ("Status: Afterburner is installed but not running", "Статус: Afterburner установлен, но не запущен"),
+    "Status: Afterburner nicht gefunden": ("Status: Afterburner not found", "Статус: Afterburner не найден"),
+    "Afterburner-Einstellungen (werden bei jedem Start angewendet)": ("Afterburner settings (applied on every start)", "Настройки Afterburner (применяются при каждом запуске)"),
+    "MSI Afterburner konnte nicht gestartet werden.": ("MSI Afterburner could not be started.", "Не удалось запустить MSI Afterburner."),
     "Afterburner-Werte im Overlay": ("Afterburner values in overlay", "Значения Afterburner в оверлее"),
     "GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, FPS aus MSI Afterburner anzeigen":
         ("Show GPU temperature, usage, clock, VRAM, fan, FPS from MSI Afterburner",
@@ -1544,6 +1564,96 @@ def show_afterburner():
         return False
 
 
+# --- Afterburner-Einstellungen (werden bei jedem Start von TimeTaskTweak angewendet) ---
+AB_DEFAULT_PATHS = [r"C:\Program Files (x86)\MSI Afterburner\MSIAfterburner.exe",
+                    r"C:\Program Files\MSI Afterburner\MSIAfterburner.exe"]
+
+
+def _ttt_get(name, default=""):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+            return str(winreg.QueryValueEx(k, name)[0])
+    except OSError:
+        return default
+
+
+def _ttt_set(name, value):
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_SZ, str(value))
+
+
+def find_afterburner():
+    """Pfad zu MSIAfterburner.exe: gespeichert > Standardordner > Uninstall-Eintrag."""
+    p = _ttt_get("AB_Path")
+    if p and os.path.isfile(p):
+        return p
+    for p in AB_DEFAULT_PATHS:
+        if os.path.isfile(p):
+            return p
+    for hive, base in ((winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                       (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")):
+        for sub in ("Afterburner", "MSI Afterburner"):
+            try:
+                with winreg.OpenKey(hive, base + "\\" + sub) as k:
+                    for val in ("DisplayIcon", "UninstallString"):
+                        try:
+                            v = str(winreg.QueryValueEx(k, val)[0]).strip('"').split(",")[0]
+                        except OSError:
+                            continue
+                        cand = os.path.join(os.path.dirname(v), "MSIAfterburner.exe")
+                        if os.path.isfile(cand):
+                            return cand
+            except OSError:
+                pass
+    return ""
+
+
+def ab_settings():
+    try:
+        prof = int(_ttt_get("AB_Profile", "0"))
+    except ValueError:
+        prof = 0
+    return {"path": find_afterburner(),
+            "autostart": _ttt_get("AB_Autostart", "0") == "1",
+            "profile": prof if 0 <= prof <= 5 else 0}
+
+
+def ab_save(s):
+    _ttt_set("AB_Path", s.get("path", ""))
+    _ttt_set("AB_Autostart", "1" if s.get("autostart") else "0")
+    _ttt_set("AB_Profile", int(s.get("profile", 0)))
+
+
+def afterburner_running():
+    try:
+        return AfterburnerReader().read() is not None
+    except Exception:
+        return False
+
+
+def ab_launch(path, args=""):
+    """Afterburner braucht Adminrechte: ShellExecute zeigt dafür die Windows-Abfrage (UAC)."""
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "open", path, args or None, os.path.dirname(path), 7)
+    return rc > 32
+
+
+def ab_apply_on_start():
+    """Wird beim Start von TimeTaskTweak aufgerufen. Gibt eine kurze Meldung zurück oder ''."""
+    s = ab_settings()
+    if not s["path"] or not (s["autostart"] or s["profile"]):
+        return ""
+    running = afterburner_running()
+    if not running and not s["autostart"]:
+        return ""                       # Profil nur anwenden, wenn Afterburner läuft oder gestartet werden soll
+    args = "-Profile%d" % s["profile"] if s["profile"] else ""
+    if running and not args:
+        return ""
+    ok = ab_launch(s["path"], args)
+    if not ok:
+        return tr("MSI Afterburner konnte nicht gestartet werden.")
+    return ""
+
+
 class AfterburnerTweak(Tweak):
     """Kein Windows-Tweak: blendet die Afterburner-Werte im Overlay ein/aus."""
     def _set(self, v):
@@ -2144,7 +2254,7 @@ from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplicatio
                            QLinearGradient, QIcon, QPixmap, QAction)
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
                                QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit,
-                               QSystemTrayIcon, QMenu, QDialog)
+                               QSystemTrayIcon, QMenu, QDialog, QCheckBox, QFileDialog)
 
 BTN_CSS = """
 QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
@@ -2602,6 +2712,12 @@ class Overlay(RoundedWidget):
         st.setToolTip(tip)
         sw.clicked.connect(lambda checked, x=tw: self._toggle(x, checked))
         h.addWidget(lab, 1)
+        if isinstance(tw, AfterburnerTweak):
+            gear = QPushButton("⚙")
+            gear.setFixedWidth(30)
+            gear.setToolTip(tr("Afterburner-Einstellungen (werden bei jedem Start angewendet)"))
+            gear.clicked.connect(self.open_ab_settings)
+            h.addWidget(gear)
         h.addWidget(st)
         h.addWidget(sw)
         self.rows[tw.tid] = (sw, st, tw)
@@ -2768,6 +2884,10 @@ class Overlay(RoundedWidget):
         self.start_gpu()
 
     # --- Tweaks ---
+    def open_ab_settings(self):
+        AfterburnerDialog(self).exec()
+        self.refresh_states()
+
     def toggle_panel(self):
         show = not self.panel.isVisible()
         self.panel.setVisible(show)
@@ -2880,6 +3000,129 @@ QLabel { color: #e8ecf4; font-family: 'Segoe UI'; }
 QPlainTextEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
                  border-radius: 8px; font: 13px 'Segoe UI'; padding: 6px; }
 """ + BTN_CSS
+
+
+class AfterburnerDialog(QDialog):
+    """Unter-Interface für MSI Afterburner: Einstellungen, die bei jedem Start angewendet werden."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("MSI Afterburner – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS + """
+QCheckBox { color: #e8ecf4; font: 13px 'Segoe UI'; spacing: 8px; }
+QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 6px; font: 12px 'Segoe UI'; padding: 5px; }
+""")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumWidth(460)
+        s = ab_settings()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(8)
+        head = QLabel("MSI Afterburner")
+        head.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(head)
+        sub = QLabel(tr("Diese Einstellungen werden bei jedem Start von TimeTaskTweak angewendet."))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:#8a93a6; font: 12px 'Segoe UI';")
+        lay.addWidget(sub)
+
+        # Pfad
+        lay.addWidget(QLabel(tr("Afterburner-Programm:")))
+        prow = QHBoxLayout()
+        self.ed_path = QLineEdit(s["path"])
+        self.ed_path.setPlaceholderText(tr("nicht gefunden – bitte auswählen"))
+        prow.addWidget(self.ed_path, 1)
+        b = QPushButton(tr("Durchsuchen …"))
+        b.clicked.connect(self._browse)
+        prow.addWidget(b)
+        lay.addLayout(prow)
+
+        # Optionen
+        self.cb_show = QCheckBox(tr("Afterburner-Werte im Overlay anzeigen"))
+        self.cb_show.setChecked(show_afterburner())
+        lay.addWidget(self.cb_show)
+        self.cb_auto = QCheckBox(tr("Afterburner mit TimeTaskTweak starten"))
+        self.cb_auto.setChecked(s["autostart"])
+        lay.addWidget(self.cb_auto)
+        r = QHBoxLayout()
+        r.addWidget(QLabel(tr("Profil beim Start anwenden:")))
+        self.cmb_prof = QComboBox()
+        self.cmb_prof.setStyleSheet(COMBO_CSS)
+        self.cmb_prof.addItem(tr("keins"), 0)
+        for i in range(1, 6):
+            self.cmb_prof.addItem(tr("Profil %d") % i, i)
+        self.cmb_prof.setCurrentIndex(s["profile"])
+        r.addWidget(self.cmb_prof, 1)
+        lay.addLayout(r)
+
+        hint = QLabel(tr("Takt, Power-Limit und Lüfterkurve stellst du in Afterburner ein und speicherst sie dort "
+                         "als Profil 1–5. TimeTaskTweak lädt dieses Profil dann bei jedem Start.\n"
+                         "Afterburner braucht Administratorrechte: Windows fragt deshalb beim Start nach, "
+                         "außer TimeTaskTweak läuft selbst als Administrator."))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#6b7385; font: 11px 'Segoe UI';")
+        lay.addWidget(hint)
+
+        self.lbl_status = QLabel()
+        self.lbl_status.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
+        lay.addWidget(self.lbl_status)
+        self._update_status()
+
+        row = QHBoxLayout()
+        bt = QPushButton(tr("Jetzt anwenden"))
+        bt.clicked.connect(self._apply_now)
+        row.addWidget(bt)
+        row.addStretch(1)
+        bs = QPushButton(tr("Speichern"))
+        bs.setStyleSheet("QPushButton{background:#1f9d55;color:white;font-weight:600;"
+                         "border:none;border-radius:8px;padding:7px 16px;}")
+        bs.clicked.connect(self._save_close)
+        row.addWidget(bs)
+        bc = QPushButton(tr("Abbrechen"))
+        bc.clicked.connect(self.reject)
+        row.addWidget(bc)
+        lay.addLayout(row)
+
+    def _update_status(self):
+        if afterburner_running():
+            self.lbl_status.setText(tr("Status: Afterburner läuft ✓"))
+        elif self.ed_path.text().strip():
+            self.lbl_status.setText(tr("Status: Afterburner ist installiert, läuft aber nicht"))
+        else:
+            self.lbl_status.setText(tr("Status: Afterburner nicht gefunden"))
+
+    def _browse(self):
+        start = os.path.dirname(self.ed_path.text()) or r"C:\Program Files (x86)"
+        p, _ = QFileDialog.getOpenFileName(self, "MSIAfterburner.exe", start, "MSIAfterburner.exe (MSIAfterburner.exe);;*.exe")
+        if p:
+            self.ed_path.setText(os.path.normpath(p))
+            self._update_status()
+
+    def _values(self):
+        return {"path": self.ed_path.text().strip(), "autostart": self.cb_auto.isChecked(),
+                "profile": self.cmb_prof.currentData() or 0}
+
+    def _save(self):
+        ab_save(self._values())
+        _ttt_set("ShowAfterburner", "1" if self.cb_show.isChecked() else "0")
+
+    def _apply_now(self):
+        self._save()
+        v = self._values()
+        if not v["path"] or not os.path.isfile(v["path"]):
+            self.lbl_status.setText(tr("Status: Afterburner nicht gefunden"))
+            return
+        args = "-Profile%d" % v["profile"] if v["profile"] else ""
+        if afterburner_running() and not args:
+            self._update_status()
+            return
+        ab_launch(v["path"], args)
+        QTimer.singleShot(3000, self._update_status)
+
+    def _save_close(self):
+        self._save()
+        self.accept()
 
 
 class NotesDialog(QDialog):
@@ -3151,6 +3394,12 @@ def main():
         overlay.start_gpu()
         overlay.refresh_states()
         overlay.net.start()
+        try:
+            msg = ab_apply_on_start()
+        except Exception as e:
+            msg = str(e)
+        if msg and tray is not None:
+            tray.showMessage("TimeTaskTweak", msg, QSystemTrayIcon.Warning, 5000)
         splash.morph(target)
 
         def fade_in():

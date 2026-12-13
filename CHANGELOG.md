@@ -6,12 +6,15 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 ## V6.2
 [de]
 - Neu: MSI-Afterburner-Werte im Overlay (GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, Power, FPS, CPU). Einschalten unter Tweaks › MSI Afterburner.
+- Neu: Afterburner-Einstellungen (⚙ unter Tweaks › MSI Afterburner): Afterburner mit TimeTaskTweak starten und ein Afterburner-Profil (1–5) bei jedem Start anwenden.
 - Installer: Eine bereits installierte Version wird vor der Installation automatisch deinstalliert (deine Tweaks bleiben erhalten).
 [en]
 - New: MSI Afterburner values in the overlay (GPU temperature, usage, clock, VRAM, fan, power, FPS, CPU). Turn on under Tweaks › MSI Afterburner.
+- New: Afterburner settings (⚙ under Tweaks › MSI Afterburner): start Afterburner with TimeTaskTweak and apply an Afterburner profile (1–5) on every start.
 - Installer: an already installed version is uninstalled automatically before installing (your tweaks are kept).
 [ru]
 - Новое: значения MSI Afterburner в оверлее (температура, загрузка и частота GPU, видеопамять, вентилятор, мощность, FPS, CPU). Включается в Твики › MSI Afterburner.
+- Новое: настройки Afterburner (⚙ в Твики › MSI Afterburner): запуск Afterburner вместе с TimeTaskTweak и применение профиля Afterburner (1–5) при каждом запуске.
 - Установщик: уже установленная версия автоматически удаляется перед установкой (ваши твики сохраняются).
 
 ## V6.1
