@@ -27,11 +27,13 @@ import threading
 import subprocess
 import statistics
 import winreg
+import hashlib
+import urllib.request
 import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.0"
+APP_VERSION = "6.1"
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
@@ -377,6 +379,36 @@ TR.update({
 })
 
 
+TR.update({
+    "Maus-Diagnose (10 s)": ("Mouse diagnostics (10 s)", "Диагностика мыши (10 с)"),
+    "Bewege die Maus und klicke jetzt 10 Sekunden lang.": ("Move the mouse and click for 10 seconds now.", "Двигайте мышь и кликайте 10 секунд."),
+    "Sensor: %s": ("Sensor: %s", "Сенсор: %s"),
+    "%d Geräte aktiv": ("%d devices active", "активных устройств: %d"),
+    "Nach Updates suchen": ("Check for updates", "Проверить обновления"),
+    "Patch Notes anzeigen": ("Show patch notes", "Показать список изменений"),
+    "Update verfügbar: V%s": ("Update available: V%s", "Доступно обновление: V%s"),
+    "Jetzt aktualisieren": ("Update now", "Обновить сейчас"),
+    "Später": ("Later", "Позже"),
+    "Lade … %d %%": ("Downloading … %d %%", "Загрузка … %d %%"),
+    "Du hast die neueste Version (V%s).": ("You have the latest version (V%s).", "У вас последняя версия (V%s)."),
+    "Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar).": ("Update check failed (no internet or GitHub unreachable).", "Не удалось проверить обновления (нет интернета или GitHub недоступен)."),
+    "Update fehlgeschlagen: %s": ("Update failed: %s", "Не удалось обновить: %s"),
+    "Neu in Version V%s": ("What's new in V%s", "Что нового в V%s"),
+    "Patch Notes": ("Patch notes", "Список изменений"),
+    "Schließen": ("Close", "Закрыть"),
+    "Für diese Version gibt es keine Patch Notes.": ("There are no patch notes for this version.", "Для этой версии нет списка изменений."),
+    "Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms": ("Connection: %s · polling delay avg %.1f ms · max %.1f ms", "Подключение: %s · задержка опроса в среднем %.1f мс · макс. %.1f мс"),
+    "unbekannt": ("unknown", "неизвестно"),
+    "intern / PS/2": ("internal / PS/2", "встроенная / PS/2"),
+    "halte 2 Tasten zugleich …": ("hold 2 keys at once …", "зажмите 2 клавиши сразу …"),
+    "Overlay anzeigen": ("Show overlay", "Показать оверлей"),
+    "Overlay ausblenden": ("Hide overlay", "Скрыть оверлей"),
+    "Beenden": ("Quit", "Выход"),
+    "TimeTaskTweak läuft im Hintergrund. Rechtsklick auf das Symbol: Anzeigen oder Beenden.": ("TimeTaskTweak keeps running in the background. Right-click the icon: show or quit.", "TimeTaskTweak работает в фоне. Правый клик по значку: показать или выйти."),
+    "In den Hintergrund (Infobereich)": ("To background (system tray)", "В фон (область уведомлений)"),
+})
+
+
 def tr(text):
     """Übersetzt einen deutschen Text in die gewählte Sprache (Fallback: Deutsch)."""
     if LANG == "de":
@@ -487,19 +519,63 @@ user32.GetRawInputData.restype = wt.UINT
 # ---------------------------------------------------------------------------
 # Maus-/Tastatur-Messung (Raw Input)
 # ---------------------------------------------------------------------------
+def _device_vidpid(hdev):
+    """'046D:C08B' aus dem Gerätepfad (leer, wenn nicht ermittelbar)."""
+    path = _device_path(hdev)
+    m = re.search(r"VID[_&]([0-9A-F]{4}).*?PID[_&]([0-9A-F]{4})", path)
+    return "%s:%s" % (m.group(1), m.group(2)) if m else ""
+
+
+def _device_path(hdev):
+    try:
+        RIDI_DEVICENAME = 0x20000007
+        n = wt.UINT(0)
+        h = ctypes.c_void_p(hdev)
+        user32.GetRawInputDeviceInfoW(h, RIDI_DEVICENAME, None, ctypes.byref(n))
+        if not n.value:
+            return ""
+        buf = ctypes.create_unicode_buffer(n.value + 2)
+        user32.GetRawInputDeviceInfoW(h, RIDI_DEVICENAME, buf, ctypes.byref(n))
+        return buf.value.upper()
+    except Exception:
+        return ""
+
+
+def _device_conn_type(hdev):
+    """Verbindungsart eines Raw-Input-Geräts aus dem Gerätepfad (USB / Bluetooth / intern)."""
+    path = _device_path(hdev)
+    if "BTHENUM" in path or "BTHLE" in path or "00001124-0000-1000-8000-00805F9B34FB" in path \
+            or "{00001812-" in path:
+        return "Bluetooth"
+    if "VID_" in path or "VID&" in path:
+        return "USB"
+    if "ACPI" in path or "PNP0303" in path or "I8042" in path:
+        return tr("intern / PS/2")
+    return ""
+
+
 class InputMonitor:
     """Misst per Raw Input die Abstände zwischen Maus-Bewegungsberichten
     (≈ Polling-Intervall) und zwischen Tastenereignissen."""
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.mouse = deque(maxlen=1000)   # (zeitstempel_ns, abstand_ms)
+        self.mouse = {}                  # hDevice -> deque[(zeitstempel_ns, abstand_ms)]
         self.keys = deque(maxlen=300)    # Takt: Abstände < 20 ms (mehrere Tasten zugleich)
         self.downs = deque(maxlen=300)   # Tipp-Abstände nur zwischen Tastendrücken
         self._last_down = None
         self._last = {}
-        self._last_mouse = None
+        self._last_mouse = {}            # hDevice -> Zeit der letzten Bewegung
         self._last_key = None
+        self.kdev = {}                   # hDevice -> deque[(zeit_ns, abstand_ms)]
+        self._last_kt = {}               # hDevice -> Zeit des letzten Tastenereignisses
+        self._kconn = {}                 # hDevice -> Verbindungsart
+        self._mconn = {}                 # hDevice -> (Verbindungsart, VID:PID)
+        self._sensor = None              # hDevice der Maus, die gerade gemessen wird
+        self._mhist = deque()            # (zeit_ns, schätzwert_ms) der letzten 10 s
+        self._btn = 0                    # Maske der gerade gedrückten Maustasten
+        self._btn_time = 0               # Zeit des letzten Tastenereignisses
+        self.evlog = deque(maxlen=40000) # (t, dev, flags, dx, dy, btn) für die Diagnose
         self._hwnd = None
         self._thread = None
         self.error = None
@@ -517,30 +593,112 @@ class InputMonitor:
 
     def reset(self):
         with self.lock:
-            self.mouse.clear()
+            self.mouse = {}
+            self._mhist.clear()
+            self._btn = 0
             self.keys.clear()
             self.downs.clear()
             self._last_down = None
-            self._last_mouse = None
+            self._last_mouse = {}
             self._last_key = None
+            self.kdev = {}
+            self._last_kt = {}
             self._last = {}
 
     def mouse_stat(self):
-        # gleitendes Fenster der letzten 1 s -> Anzeige aktualisiert sich laufend
-        return self._stat(self.mouse, 1.0, 5, "mouse")
+        """Nur der Sensor zählt: das Maus-Gerät, das gerade die Bewegungsberichte liefert.
+        Bei jedem Aufruf (mehrmals pro Sekunde) wird neu geprüft, ob ein anderes Gerät
+        ('andere Instanz') jetzt der aktive Sensor ist; erst bei klarem Vorsprung wird gewechselt.
+        Rückgabe: (ms, Hz, Anzahl, live, Verbindung, VID:PID, aktive_Geräte) oder None."""
+        now = time.perf_counter_ns()
+        cutoff = now - int(2.0 * 1e9)
+        with self.lock:
+            streams = {dev: [dt for (t, dt) in dq if t >= cutoff] for dev, dq in self.mouse.items()}
+            # Geräte, die länger als 10 s nichts gemeldet haben, vergessen
+            for dev in [d for d, dq in self.mouse.items() if not dq or dq[-1][0] < now - int(10e9)]:
+                del self.mouse[dev]
+                self._last_mouse.pop(dev, None)
+            mconn = dict(self._mconn)
+        live = {d: v for d, v in streams.items() if len(v) >= 8}
+        if live:
+            best = max(live, key=lambda d: len(live[d]))
+            cur = self._sensor
+            if cur in live and len(live[cur]) * 2 >= len(live[best]):
+                best = cur                      # aktueller Sensor bleibt, solange er mithält
+            self._sensor = best
+            data = sorted(live[best])
+            # Eine Maus meldet nur bei Bewegung: bei langsamer Bewegung sind die Abstände Vielfache
+            # des Takts. Der echte Takt steckt in den schnellsten Abständen -> schnellstes Drittel.
+            est = statistics.median(data[:max(4, len(data) // 3)])
+            hist = self._mhist
+            hist.append((now, est))
+            while hist and hist[0][0] < now - int(10e9):
+                hist.popleft()
+            # Bester (kleinster) Wert der letzten 10 s: kurzes schnelles Bewegen reicht,
+            # danach bleibt der Wert stabil stehen.
+            med = min(e for (_, e) in hist)
+            conn, vp = mconn.get(best, ("", ""))
+            res = (med, 1000.0 / med if med > 0 else 0.0, len(data), True, conn, vp, len(live))
+            self._last["mouse"] = res
+            return res
+        last = self._last.get("mouse")
+        return (last[0], last[1], last[2], False, last[4], last[5], last[6]) if last else None
+
+    def diag_report(self, seconds=10):
+        """Textbericht über die letzten Sekunden Mausberichte (für die Fehlersuche)."""
+        now = time.perf_counter_ns()
+        cutoff = now - int(seconds * 1e9)
+        ev = [e for e in list(self.evlog) if e[0] >= cutoff]
+        lines = ["TimeTaskTweak V%s - Maus-Diagnose (%d s)" % (APP_VERSION, seconds), ""]
+        devs = sorted({e[1] for e in ev})
+        if not devs:
+            lines.append("Keine Mausberichte empfangen.")
+        for d in devs:
+            de = [e for e in ev if e[1] == d]
+            moves = [e for e in de if e[3] or e[4]]
+            btns = [e for e in de if e[2] & 0x3FF]
+            conn, vp = self._mconn.get(d, ("", ""))
+            lines.append("Gerät %s  (%s %s)" % (hex(d), conn or "?", vp or "?"))
+            lines.append("  Berichte gesamt: %d, mit Bewegung: %d, mit Tastenänderung: %d"
+                         % (len(de), len(moves), len(btns)))
+            free, held = [], []
+            for a, b in zip(moves, moves[1:]):
+                dt = (b[0] - a[0]) / 1e6
+                if 0.1 < dt <= 50.0:
+                    (held if b[5] else free).append(dt)
+            for name, data in (("ohne gedrückte Taste", free), ("mit gedrückter Taste", held)):
+                if data:
+                    sd = sorted(data)
+                    lines.append("  Abstände %-22s n=%d  Median %.2f ms  schnellstes Drittel %.2f ms (%.0f Hz)"
+                                 % (name + ":", len(sd), statistics.median(sd),
+                                    statistics.median(sd[:max(1, len(sd) // 3)]),
+                                    1000.0 / max(0.05, statistics.median(sd[:max(1, len(sd) // 3)]))))
+                else:
+                    lines.append("  Abstände %-22s keine Daten" % (name + ":"))
+            lines.append("")
+        return "\n".join(lines)
 
     def key_stat(self):
-        """Mit Takt-Daten (mehrere Tasten zugleich): echter Tastatur-Takt (kind='poll').
-        Sonst Abstand zwischen Einzel-Tastendrücken (kind='type')."""
-        r = self._stat(self.keys, 15.0, 2, "key")
-        if r and r[3]:
-            return r + ("poll",)
-        t = self._stat(self.downs, 6.0, 3, "down")
-        if t and (t[3] or not r):
-            return t + ("type",)
-        if r:
-            return r + ("poll",)
-        return t + ("type",) if t else None
+        """Tastatur als Ganzes: Abfrage-Takt aus den Abständen aller Tastenereignisse eines
+        Geräts (Tasten-Abstände < 20 ms). Es zählt das schnellste Gerät (die echte Tastatur);
+        der Wert wird gehalten, wenn gerade nichts getippt wird.
+        Rückgabe: (ms, Hz, Anzahl, live, Verbindung) oder None."""
+        cutoff = time.perf_counter_ns() - int(30.0 * 1e9)
+        best = None
+        with self.lock:
+            streams = [(dev, [dt for (t, dt) in dq if t >= cutoff]) for dev, dq in self.kdev.items()]
+            conns = dict(self._kconn)
+        for dev, data in streams:
+            if len(data) >= 6:
+                data.sort()
+                med = statistics.median(data[:max(3, len(data) // 2)])  # schnellere Hälfte
+                if med > 0 and (best is None or med < best[0]):
+                    best = (med, 1000.0 / med, len(data), True, conns.get(dev, ""))
+        if best:
+            self._last["key"] = best
+            return best
+        last = self._last.get("key")
+        return (last[0], last[1], last[2], False, last[4]) if last else None
 
     def _stat(self, dq, window_s, min_n, key):
         """(median_ms, Hz, Anzahl, live). live=False: keine neuen Daten, letzter Wert."""
@@ -577,27 +735,45 @@ class InputMonitor:
         ri = RAWINPUT.from_buffer(self._buf)
         if ri.header.dwType == 0:  # Maus
             m = ri.data.mouse
-            if m.lLastX or m.lLastY:
+            dev = ri.header.hDevice or 0
+            flags = m.ulButtons & 0xFFFF            # usButtonFlags
+            down = flags & 0x155                    # LEFT/RIGHT/MIDDLE/BTN4/BTN5 gedrückt
+            up = (flags & 0x2AA) >> 1               # ... losgelassen
+            if flags & 0x3FF:
+                self._btn = (self._btn | down) & ~up
+                self._btn_time = t
+            moved = bool(m.lLastX or m.lLastY)
+            self.evlog.append((t, dev, flags, m.lLastX, m.lLastY, self._btn))
+            if moved:   # nur Berichte mit Bewegung = Sensor-Takt
+                if dev not in self._mconn:
+                    self._mconn[dev] = (_device_conn_type(dev), _device_vidpid(dev))
+                # Solange eine Maustaste gedrückt ist (und kurz danach) wird nicht gemessen:
+                # der letzte gute Wert bleibt stehen, Tastendrücke können ihn nicht verfälschen.
+                clean = self._btn == 0 and (t - self._btn_time) > 150e6
                 with self.lock:
-                    if self._last_mouse is not None:
-                        dt = (t - self._last_mouse) / 1e6
-                        if 0.05 < dt <= 50.0:
-                            self.mouse.append((t, dt))
-                    self._last_mouse = t
+                    last = self._last_mouse.get(dev)
+                    if last is not None and clean:
+                        dt = (t - last) / 1e6
+                        if 0.1 < dt <= 50.0:
+                            dq = self.mouse.get(dev)
+                            if dq is None:
+                                dq = self.mouse[dev] = deque(maxlen=1000)
+                            dq.append((t, dt))
+                    self._last_mouse[dev] = t
         elif ri.header.dwType == 1:  # Tastatur
-            is_down = not (ri.data.keyboard.Flags & 1)
+            dev = ri.header.hDevice or 0
+            if dev not in self._kconn:
+                self._kconn[dev] = _device_conn_type(dev)
             with self.lock:
-                if self._last_key is not None:
-                    dt = (t - self._last_key) / 1e6
-                    if 0.3 < dt <= 20.0:
-                        self.keys.append((t, dt))
-                self._last_key = t
-                if is_down:
-                    if self._last_down is not None:
-                        dt = (t - self._last_down) / 1e6
-                        if 20.0 < dt <= 2000.0:
-                            self.downs.append((t, dt))
-                    self._last_down = t
+                last = self._last_kt.get(dev)
+                if last is not None:
+                    dt = (t - last) / 1e6
+                    if 0.5 < dt <= 20.0:
+                        dq = self.kdev.get(dev)
+                        if dq is None:
+                            dq = self.kdev[dev] = deque(maxlen=600)
+                        dq.append((t, dt))
+                self._last_kt[dev] = t
 
     def _run(self):
         try:
@@ -1705,15 +1881,117 @@ class NetMonitor:
 
 
 # ---------------------------------------------------------------------------
+# Updates über GitHub-Releases + Patch Notes
+# ---------------------------------------------------------------------------
+GITHUB_REPO = "CreatorWBaby/TimeTaskTweak"
+INSTALLER_ASSET = "TimeTaskTweak_Installer.exe"
+_EXE_DIR = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
+# Store-Version: Datei "store.flag" neben der EXE schaltet den Updater ab (der Store aktualisiert selbst)
+UPDATER_ENABLED = not os.path.exists(os.path.join(_EXE_DIR, "store.flag"))
+
+
+def _ver_tuple(v):
+    nums = re.findall(r"\d+", str(v))
+    return tuple(int(x) for x in nums[:3]) or (0,)
+
+
+def _http_json(url, timeout=10):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "TimeTaskTweak/" + APP_VERSION,
+        "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _release_info(d):
+    asset = next((a for a in d.get("assets", []) if a.get("name") == INSTALLER_ASSET), None)
+    return {
+        "tag": d.get("tag_name", ""),
+        "version": d.get("tag_name", "").lstrip("vV"),
+        "body": d.get("body") or "",
+        "url": asset.get("browser_download_url") if asset else None,
+        "size": asset.get("size") if asset else None,
+        "sha256": (asset.get("digest") or "").replace("sha256:", "") if asset else "",
+    }
+
+
+def fetch_latest_release():
+    return _release_info(_http_json("https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO))
+
+
+def fetch_release_by_tag(tag):
+    return _release_info(_http_json("https://api.github.com/repos/%s/releases/tags/%s" % (GITHUB_REPO, tag)))
+
+
+def pick_notes(body):
+    """Patch Notes in der gewählten Sprache. Format im Release: Abschnitte [de] / [en] / [ru]."""
+    parts = {}
+    cur = None
+    for line in body.replace("\r", "").split("\n"):
+        m = re.fullmatch(r"\s*\[(de|en|ru)\]\s*", line, re.I)
+        if m:
+            cur = m.group(1).lower()
+            parts[cur] = []
+        elif cur:
+            parts[cur].append(line)
+    if parts:
+        txt = "\n".join(parts.get(LANG) or parts.get("en") or parts.get("de") or []).strip()
+        if txt:
+            return txt
+    return body.strip() or "–"
+
+
+def download_installer(info, dest, progress_cb):
+    url = info["url"]
+    if not url or not url.lower().startswith("https://"):
+        raise OSError("kein Download")
+    req = urllib.request.Request(url, headers={"User-Agent": "TimeTaskTweak/" + APP_VERSION})
+    h = hashlib.sha256()
+    done = 0
+    with urllib.request.urlopen(req, timeout=20) as r, open(dest, "wb") as f:
+        total = int(r.headers.get("Content-Length") or info.get("size") or 0)
+        while True:
+            chunk = r.read(256 * 1024)
+            if not chunk:
+                break
+            f.write(chunk)
+            h.update(chunk)
+            done += len(chunk)
+            if total:
+                progress_cb(int(done * 100 / total))
+    if info.get("size") and done != info["size"]:
+        raise OSError("unvollständiger Download")
+    if info.get("sha256") and h.hexdigest().lower() != info["sha256"].lower():
+        raise OSError("Prüfsumme stimmt nicht")
+
+
+def _reg_get(name):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except OSError:
+        return None
+
+
+def _reg_set(name, value):
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------------------
 # GUI (PySide6)
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
                             QVariantAnimation, QParallelAnimationGroup, QSequentialAnimationGroup,
                             QPauseAnimation, QRect, QRectF, QPointF, Property)
 from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplication, QPen, QBrush,
-                           QLinearGradient)
+                           QLinearGradient, QIcon, QPixmap, QAction)
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
-                               QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit)
+                               QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit,
+                               QSystemTrayIcon, QMenu, QDialog)
 
 BTN_CSS = """
 QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
@@ -1971,12 +2249,18 @@ class Overlay(RoundedWidget):
         t.setStyleSheet("color:#e8ecf4; font: 600 13px 'Segoe UI';")
         self.btn_tweaks = QPushButton("Tweaks ▾")
         self.btn_tweaks.clicked.connect(self.toggle_panel)
+        btn_upd = QPushButton("⟳")
+        btn_upd.setFixedWidth(34)
+        btn_upd.setToolTip(tr("Nach Updates suchen"))
+        btn_upd.clicked.connect(lambda: self.updater.check(True) if getattr(self, "updater", None) else None)
         btn_close = QPushButton("✕")
         btn_close.setFixedWidth(34)
-        btn_close.clicked.connect(self.app.quit)
+        btn_close.setToolTip(tr("In den Hintergrund (Infobereich)"))
+        btn_close.clicked.connect(self.hide_to_tray)
         head.addWidget(t)
         head.addStretch(1)
         head.addWidget(self.btn_tweaks)
+        head.addWidget(btn_upd)
         head.addWidget(btn_close)
         lay.addLayout(head)
 
@@ -2183,19 +2467,24 @@ class Overlay(RoundedWidget):
         if self.monitor.error:
             self.lbl_mouse.setText(self._row(tr("Maus:"), tr("Fehler"), self.monitor.error))
         elif m:
-            self.lbl_mouse.setText(self._row(tr("Maus:"), "%.2f ms" % m[0],
-                                             "(%.0f Hz)%s" % (m[1], "" if m[3] else tr(" · zuletzt"))))
+            info = " · ".join(x for x in (m[4], m[5]) if x) or tr("unbekannt")
+            more = (" · " + tr("%d Geräte aktiv") % m[6]) if m[6] > 1 else ""
+            self.lbl_mouse.setText(
+                self._row(tr("Maus:"), "%.2f ms" % m[0],
+                          "(%.0f Hz)%s" % (m[1], "" if m[3] else tr(" · zuletzt"))) +
+                "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
+                (tr("Sensor: %s") % info + more))
         else:
             self.lbl_mouse.setText(self._row(tr("Maus:"), tr("bewege die Maus …")))
         if k:
-            if k[4] == "poll":
-                self.lbl_key.setText(self._row(tr("Tastatur:"), "%.1f ms" % k[0],
-                                               "(%.0f Hz)%s" % (k[1], "" if k[3] else tr(" · zuletzt"))))
-            else:
-                self.lbl_key.setText(self._row(tr("Tastatur:"), "%.0f ms" % k[0],
-                                               tr("(Tippabstand · für Takt: 2 Tasten zugleich)")))
+            self.lbl_key.setText(
+                self._row(tr("Tastatur:"), "%.1f ms" % k[0],
+                          "(%.0f Hz)%s" % (k[1], "" if k[3] else tr(" · zuletzt"))) +
+                "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
+                (tr("Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms") %
+                 (k[4] or tr("unbekannt"), k[0] / 2.0, k[0])))
         else:
-            self.lbl_key.setText(self._row(tr("Tastatur:"), tr("tippe etwas …")))
+            self.lbl_key.setText(self._row(tr("Tastatur:"), tr("halte 2 Tasten zugleich …")))
         if self.gpu_busy:
             val, extra = tr("misst …"), ""
         elif self.gpu and self.gpu.get("ok"):
@@ -2354,6 +2643,26 @@ class Overlay(RoundedWidget):
         self.btn_all_on.setEnabled(True)
         self.btn_all_off.setEnabled(True)
 
+    def hide_to_tray(self):
+        self.hide()
+        tray = getattr(self, "tray", None)
+        if tray is not None:
+            tray.update_menu()
+            if not getattr(self, "_tray_hint_shown", False):
+                self._tray_hint_shown = True
+                tray.showMessage("TimeTaskTweak",
+                                 tr("TimeTaskTweak läuft im Hintergrund. Rechtsklick auf das Symbol: Anzeigen oder Beenden."),
+                                 QSystemTrayIcon.Information, 4000)
+
+    def toggle_visible(self):
+        if self.isVisible():
+            self.hide_to_tray()
+        else:
+            self.show()
+            self.raise_()
+            if getattr(self, "tray", None) is not None:
+                self.tray.update_menu()
+
     def relaunch_admin(self):
         params = "" if FROZEN else '"%s"' % os.path.abspath(__file__)
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
@@ -2373,7 +2682,252 @@ class Overlay(RoundedWidget):
         self._drag = None
 
 
+DLG_CSS = """
+QDialog { background: #12161f; }
+QLabel { color: #e8ecf4; font-family: 'Segoe UI'; }
+QPlainTextEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba(255,255,255,0.12);
+                 border-radius: 8px; font: 13px 'Segoe UI'; padding: 6px; }
+""" + BTN_CSS
+
+
+class NotesDialog(QDialog):
+    """Zeigt Patch Notes; optional mit Button 'Jetzt aktualisieren'."""
+
+    def __init__(self, title, notes, with_update=False):
+        super().__init__()
+        self.setWindowTitle("TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS)
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(460, 360)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        head = QLabel(title)
+        head.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(head)
+        sub = QLabel(tr("Patch Notes"))
+        sub.setStyleSheet("color:#8a93a6; font: 12px 'Segoe UI';")
+        lay.addWidget(sub)
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        self.text.setPlainText(notes)
+        lay.addWidget(self.text, 1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.btn_update = None
+        if with_update:
+            self.btn_update = QPushButton(tr("Jetzt aktualisieren"))
+            self.btn_update.setStyleSheet("QPushButton{background:#1f9d55;color:white;font-weight:600;"
+                                          "border:none;border-radius:8px;padding:7px 16px;}"
+                                          "QPushButton:disabled{background:#2c3a33;color:#9aa8a0;}")
+            self.btn_update.clicked.connect(self.accept)
+            row.addWidget(self.btn_update)
+            btn_later = QPushButton(tr("Später"))
+            btn_later.clicked.connect(self.reject)
+            row.addWidget(btn_later)
+        else:
+            btn_ok = QPushButton(tr("Schließen"))
+            btn_ok.clicked.connect(self.accept)
+            row.addWidget(btn_ok)
+        lay.addLayout(row)
+
+
+class UpdateBridge(QObject):
+    latest = Signal(dict, bool)      # (release, manuell)
+    check_failed = Signal(bool)
+    whats_new = Signal(str, str)     # (version, notes)
+    progress = Signal(int)
+    installer_ready = Signal(str)
+    failed = Signal(str)
+
+
+class Updater(QObject):
+    def __init__(self, app, tray_getter):
+        super().__init__()
+        self.app = app
+        self.tray_getter = tray_getter
+        self.b = UpdateBridge()
+        self.b.latest.connect(self._on_latest)
+        self.b.check_failed.connect(self._on_check_failed)
+        self.b.whats_new.connect(self._show_notes)
+        self.b.progress.connect(self._on_progress)
+        self.b.installer_ready.connect(self._run_installer)
+        self.b.failed.connect(self._on_failed)
+        self.dlg = None
+        self.busy = False
+        self.pending_ver = None
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(lambda: self.check(False))
+        self.timer.start(6 * 3600 * 1000)
+
+    def _msg(self, text):
+        tray = self.tray_getter()
+        if tray is not None:
+            tray.showMessage("TimeTaskTweak", text, QSystemTrayIcon.Information, 5000)
+
+    # --- Prüfen ---
+    def check(self, manual=False):
+        if not UPDATER_ENABLED and not manual:
+            return
+        if self.busy:
+            return
+        threading.Thread(target=self._check_thread, args=(manual,), daemon=True).start()
+
+    def _check_thread(self, manual):
+        try:
+            info = fetch_latest_release()
+            self.b.latest.emit(info, manual)
+        except Exception:
+            self.b.check_failed.emit(manual)
+
+    def _on_check_failed(self, manual):
+        if manual:
+            self._msg(tr("Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar)."))
+
+    def _on_latest(self, info, manual):
+        if _ver_tuple(info["version"]) <= _ver_tuple(APP_VERSION):
+            if manual:
+                self._msg(tr("Du hast die neueste Version (V%s).") % APP_VERSION)
+            return
+        if not UPDATER_ENABLED:
+            self._msg(tr("Update verfügbar: V%s") % info["version"])
+            return
+        if not manual and self.pending_ver == info["version"]:
+            return          # schon angezeigt und auf "Später" gedrückt
+        self.pending_ver = info["version"]
+        self._ask_update(info)
+
+    def _ask_update(self, info):
+        notes = pick_notes(info["body"])
+        dlg = NotesDialog(tr("Update verfügbar: V%s") % info["version"], notes, with_update=True)
+        self.dlg = dlg
+        if not info["url"]:
+            dlg.btn_update.setEnabled(False)
+        if dlg.exec() == QDialog.Accepted:
+            self.start_download(info)
+
+    # --- Herunterladen & installieren ---
+    def start_download(self, info):
+        self.busy = True
+        self._progress_dlg = NotesDialog(tr("Update verfügbar: V%s") % info["version"],
+                                         pick_notes(info["body"]), with_update=True)
+        d = self._progress_dlg
+        d.btn_update.setEnabled(False)
+        d.btn_update.setText(tr("Lade … %d %%") % 0)
+        d.show()
+        dest = os.path.join(tempfile.gettempdir(), "TimeTaskTweak_Installer_v%s.exe" % info["version"])
+
+        def work():
+            try:
+                download_installer(info, dest, lambda p: self.b.progress.emit(p))
+                self.b.installer_ready.emit(dest)
+            except Exception as e:
+                self.b.failed.emit(str(e))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_progress(self, pct):
+        d = getattr(self, "_progress_dlg", None)
+        if d is not None and d.btn_update is not None:
+            d.btn_update.setText(tr("Lade … %d %%") % pct)
+
+    def _on_failed(self, err):
+        self.busy = False
+        d = getattr(self, "_progress_dlg", None)
+        if d is not None:
+            d.close()
+        self._msg(tr("Update fehlgeschlagen: %s") % err)
+
+    def _run_installer(self, path):
+        lang = {"de": "german", "en": "english", "ru": "russian"}[LANG]
+        try:
+            subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS",
+                              "/RELAUNCH=1", "/LANG=" + lang],
+                             close_fds=True, creationflags=0x00000008 | 0x00000200)
+        except Exception as e:
+            self._on_failed(str(e))
+            return
+        self.app.quit()
+
+    # --- Patch Notes der aktuellen Version ---
+    def whats_new_check(self, force=False):
+        last = _reg_get("LastVersion")
+        if not force:
+            if last == APP_VERSION:
+                return
+            if last is None:                 # frische Installation: nichts "Neues"
+                _reg_set("LastVersion", APP_VERSION)
+                return
+
+        def work():
+            try:
+                info = fetch_release_by_tag("v" + APP_VERSION)
+                self.b.whats_new.emit(info["version"], pick_notes(info["body"]))
+                if not force:
+                    _reg_set("LastVersion", APP_VERSION)
+            except Exception:
+                if force:
+                    self.b.check_failed.emit(True)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_notes(self, ver, notes):
+        NotesDialog(tr("Neu in Version V%s") % ver, notes).exec()
+
+
+def make_tray_icon():
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QBrush(QColor(12, 16, 28)))
+    p.setPen(QPen(QColor(0, 220, 255), 3))
+    p.drawRoundedRect(3, 3, 58, 58, 14, 14)
+    f = QFont("Segoe UI", 1)
+    f.setPixelSize(26)
+    f.setBold(True)
+    p.setFont(f)
+    p.setPen(QColor(0, 220, 255))
+    p.drawText(QRect(0, 0, 64, 64), Qt.AlignCenter, "TTT")
+    p.end()
+    return QIcon(pm)
+
+
+class TrayIcon(QSystemTrayIcon):
+    def __init__(self, overlay, app):
+        super().__init__(make_tray_icon(), app)
+        self.overlay = overlay
+        self.setToolTip("TimeTaskTweak V%s" % APP_VERSION)
+        self.menu = QMenu()
+        self.act_toggle = QAction(self.menu)
+        self.act_toggle.triggered.connect(overlay.toggle_visible)
+        act_quit = QAction(tr("Beenden"), self.menu)
+        act_quit.triggered.connect(app.quit)
+        self.menu.addAction(self.act_toggle)
+        self.menu.addSeparator()
+        self.act_update = QAction(tr("Nach Updates suchen"), self.menu)
+        self.act_notes = QAction(tr("Patch Notes anzeigen"), self.menu)
+        self.menu.addAction(self.act_update)
+        self.act_diag = QAction(tr("Maus-Diagnose (10 s)"), self.menu)
+        self.menu.addAction(self.act_notes)
+        self.menu.addAction(self.act_diag)
+        self.menu.addSeparator()
+        self.menu.addAction(act_quit)
+        self.setContextMenu(self.menu)
+        self.activated.connect(self._activated)
+        self.update_menu()
+
+    def update_menu(self):
+        self.act_toggle.setText(tr("Overlay ausblenden") if self.overlay.isVisible()
+                                else tr("Overlay anzeigen"))
+
+    def _activated(self, reason):
+        if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
+            self.overlay.toggle_visible()
+
+
 def main():
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("WBABY.TimeTaskTweak")
+    except Exception:
+        pass
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TimeTaskTweak")
@@ -2384,6 +2938,13 @@ def main():
 
     overlay = Overlay(monitor, app)
     app.aboutToQuit.connect(overlay.net.stop)
+    tray = None
+    if QSystemTrayIcon.isSystemTrayAvailable():
+        tray = TrayIcon(overlay, app)
+        overlay.tray = tray
+        tray.show()
+        app.aboutToQuit.connect(tray.hide)
+        app.setWindowIcon(tray.icon())
     splash = Splash(getpass.getuser())
     keep = []
 
@@ -2408,6 +2969,34 @@ def main():
             a.start()
             keep.append(a)
         QTimer.singleShot(450, fade_in)
+
+    updater = Updater(app, lambda: tray)
+    overlay.updater = updater
+    if tray is not None:
+        tray.act_update.triggered.connect(lambda: updater.check(True))
+        tray.act_notes.triggered.connect(lambda: updater.whats_new_check(True))
+
+        def run_diag():
+            tray.showMessage("TimeTaskTweak", tr("Bewege die Maus und klicke jetzt 10 Sekunden lang."),
+                             QSystemTrayIcon.Information, 4000)
+
+            def finish():
+                try:
+                    os.makedirs(APP_DIR, exist_ok=True)
+                    path = os.path.join(APP_DIR, "mouse_diag.txt")
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(monitor.diag_report(10))
+                    os.startfile(path)
+                except Exception:
+                    pass
+            QTimer.singleShot(10000, finish)
+        tray.act_diag.triggered.connect(run_diag)
+    keep.append(updater)
+
+    def start_updates():
+        updater.whats_new_check()
+        updater.check(False)
+    QTimer.singleShot(6000, start_updates)
 
     splash.finished_intro.connect(go)
     splash.start()

@@ -40,6 +40,15 @@ jobs:
             dist/TimeTaskTweak.exe
             installer_output/TimeTaskTweak_Installer.exe
 
+      - name: Patch Notes aus CHANGELOG.md holen
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $text = Get-Content CHANGELOG.md -Raw -Encoding UTF8
+          $m = [regex]::Match($text, "(?ms)^## V$([regex]::Escape($v))[^\r\n]*\r?\n(.*?)(?=^## V|\z)")
+          if ($m.Success) { $notes = $m.Groups[1].Value.Trim() } else { $notes = "[de]`nKeine Patch Notes.`n[en]`nNo patch notes." }
+          Set-Content -Path release_notes.md -Value $notes -Encoding UTF8
+
       - name: Release veröffentlichen
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -47,4 +56,4 @@ jobs:
           files: |
             installer_output/TimeTaskTweak_Installer.exe
             dist/TimeTaskTweak.exe
-          generate_release_notes: true
+          body_path: release_notes.md

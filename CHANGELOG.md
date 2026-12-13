@@ -1,0 +1,29 @@
+# Changelog
+
+Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
+Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
+
+## V6.1
+[de]
+- Neu: Update über GitHub – das Programm sucht beim Start nach neuen Versionen und zeigt die Patch Notes.
+- Neu: Läuft im Hintergrund (Symbol im Infobereich), ✕ blendet das Overlay nur aus.
+- Maus: Messung als Gesamtgerät, Tastendrücke verfälschen die Polling-Rate nicht mehr.
+- Tastatur: Polling-Rate als Gesamtgerät, Anzeige der Verbindungsart und Abfrage-Verzögerung.
+[en]
+- New: updates via GitHub – the program checks for new versions on start and shows the patch notes.
+- New: runs in the background (system tray icon); ✕ only hides the overlay.
+- Mouse: measured as a whole device; button presses no longer distort the polling rate.
+- Keyboard: polling rate as a whole device, shows connection type and polling delay.
+[ru]
+- Новое: обновление через GitHub – программа проверяет новые версии при запуске и показывает список изменений.
+- Новое: работа в фоне (значок в области уведомлений), ✕ только скрывает оверлей.
+- Мышь: измерение для устройства целиком, нажатия кнопок больше не искажают частоту опроса.
+- Клавиатура: частота опроса для всего устройства, показ типа подключения и задержки опроса.
+
+## V6.0
+[de]
+- Erste Veröffentlichung.
+[en]
+- First release.
+[ru]
+- Первый выпуск.

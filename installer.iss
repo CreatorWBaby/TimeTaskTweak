@@ -2,7 +2,7 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.0"
+  #define MyAppVersion "6.1"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
@@ -74,8 +74,15 @@ Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Lan
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+; Nach einem Update aus dem Programm (/RELAUNCH=1) startet die neue Version automatisch wieder
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
 [Code]
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   rc: Integer;
