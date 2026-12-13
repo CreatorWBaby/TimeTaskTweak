@@ -3,6 +3,23 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.7
+[de]
+- Fix: Maus-Polling-Rate auf anderen PCs und Mäusen. Bisher wurde aus den schnellsten Abständen zwischen zwei Mausberichten gerechnet; auf PCs, die die Berichte unregelmäßig verarbeiten (ausgelastet, langsamer, andere Treiber), kamen dadurch zu hohe oder springende Werte heraus (z. B. 1300 Hz statt 1000 Hz). Jetzt wird zusätzlich gezählt, wie viele Berichte pro Zeitfenster ankommen, und das Ergebnis auf die übliche Rate (125/250/500/1000/2000/4000/8000 Hz) gerundet.
+- Fix: Grafiktabletts, Touchscreens, Remote-Desktop/Parsec, virtuelle Maschinen und künstliche Eingaben (Makros, Maus-Software, Steam Input) verfälschen die Messung nicht mehr.
+- Fix: Die Maus-Messung bleibt nicht mehr hängen, wenn eine Maustaste über einem Admin-Fenster oder im UAC-Dialog losgelassen wurde.
+- Fix: Hersteller-/Modellkennung (VID:PID) bei Bluetooth-Mäusen wird richtig angezeigt.
+[en]
+- Fix: mouse polling rate on other PCs and mice. It used to be computed from the fastest gaps between two mouse reports; on PCs that process reports unevenly (busy, slower, different drivers) this gave values that were too high or jumped around (e.g. 1300 Hz instead of 1000 Hz). Now it also counts how many reports arrive per time window and rounds to the usual rate (125/250/500/1000/2000/4000/8000 Hz).
+- Fix: drawing tablets, touchscreens, Remote Desktop/Parsec, virtual machines and synthetic input (macros, mouse software, Steam Input) no longer distort the measurement.
+- Fix: the mouse measurement no longer gets stuck when a mouse button was released over an admin window or in the UAC prompt.
+- Fix: vendor/model ID (VID:PID) of Bluetooth mice is shown correctly.
+[ru]
+- Исправлено: частота опроса мыши на других ПК и мышах. Раньше она считалась по самым коротким интервалам между отчётами мыши; на ПК, которые обрабатывают отчёты неравномерно (загруженные, более медленные, другие драйверы), значения получались завышенными или скакали (например, 1300 Гц вместо 1000 Гц). Теперь дополнительно считается число отчётов за интервал времени, а результат округляется до обычной частоты (125/250/500/1000/2000/4000/8000 Гц).
+- Исправлено: графические планшеты, сенсорные экраны, удалённый рабочий стол/Parsec, виртуальные машины и искусственный ввод (макросы, ПО мыши, Steam Input) больше не искажают измерение.
+- Исправлено: измерение мыши больше не зависает, если кнопку мыши отпустили над окном администратора или в окне UAC.
+- Исправлено: идентификатор производителя/модели (VID:PID) Bluetooth-мышей отображается правильно.
+
 ## V6.6
 [de]
 - Fix: Wallpaper Engine wird nicht mehr als Spiel erkannt. Das Ingame-Overlay springt nicht mehr an, das große Fenster wird nicht mehr ausgeblendet, FPS/Ping beziehen sich nicht mehr auf den Hintergrund, und der Spielmodus startet nicht wegen Wallpaper Engine. Erkannt werden alle Wallpaper-Engine-Programme (auch Web-, Video- und Anwendungs-Hintergründe, die Wallpaper Engine startet).

@@ -31,10 +31,11 @@ import hashlib
 import urllib.request
 import ctypes.wintypes as wt
 from collections import deque, Counter
+import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.6"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.6 beta"; für das Release auf False
+APP_VERSION = "6.7"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -860,9 +861,84 @@ user32.GetRawInputData.restype = wt.UINT
 # ---------------------------------------------------------------------------
 def _device_vidpid(hdev):
     """'046D:C08B' aus dem Gerätepfad (leer, wenn nicht ermittelbar)."""
-    path = _device_path(hdev)
-    m = re.search(r"VID[_&]([0-9A-F]{4}).*?PID[_&]([0-9A-F]{4})", path)
+    return _vidpid_from_path(_device_path(hdev))
+
+
+def _vidpid_from_path(path):
+    # USB: ...VID_046D&PID_C08B...  Bluetooth LE: ..._VID&02046D_PID&B023... (02/01 = Herkunft der ID)
+    m = re.search(r"VID_([0-9A-F]{4}).*?PID_([0-9A-F]{4})", path) or \
+        re.search(r"VID&(?:0[0-9A-F])?([0-9A-F]{4})(?![0-9A-F]).*?PID&([0-9A-F]{4})", path)
     return "%s:%s" % (m.group(1), m.group(2)) if m else ""
+
+
+# Übliche Abfrageraten von Mäusen. Liegt die Messung nah dran, wird auf diesen Wert gerundet.
+_MOUSE_RATES = (125, 250, 500, 1000, 2000, 4000, 8000)
+
+
+def _snap_rate(hz):
+    for r in _MOUSE_RATES:
+        if abs(hz - r) <= r * 0.1:
+            return float(r)
+    return None
+
+
+def _estimate_poll_hz(ts):
+    """Abfragerate (Hz) aus den Zeitstempeln (ns, aufsteigend) der Bewegungsberichte EINER Maus.
+
+    Zwei Messungen werden kombiniert:
+    - Zählung: wie viele Berichte fallen in ein Zeitfenster. Stimmt immer, auch wenn Windows/
+      Python die Nachrichten verzögert oder gebündelt verarbeitet (langsamere/ausgelastete PCs).
+      Bei langsamer Bewegung meldet die Maus aber nicht bei jeder Abfrage -> eher zu niedrig.
+    - Abstände (wie bis V6.6): die schnellsten Abstände zwischen zwei Berichten. Genau, solange
+      die Verarbeitung pünktlich ist; schwankt sie, kommen zu hohe Werte heraus (z. B. 1346 Hz
+      statt 1000 Hz). Das war der Fehler auf anderen PCs.
+    Der Abstandswert gilt nur, wenn er eine übliche Rate trifft und die Zählung dazu passt."""
+    hz_c = _count_poll_hz(ts)
+    if not hz_c:
+        return None
+    tail = ts[-2000:]
+    d = sorted(x for x in ((b - a) / 1e6 for a, b in zip(tail, tail[1:])) if 0.1 < x <= 50.0)
+    if len(d) >= 8:
+        fast = statistics.median(d[:max(4, len(d) // 3)])
+        s_i = _snap_rate(1000.0 / fast) if fast > 0 else None
+        if s_i and s_i * 0.85 <= hz_c <= s_i * 1.15:
+            return s_i
+        if s_i and s_i * 0.25 <= hz_c < s_i * 0.85:
+            # Zählung deutlich niedriger: langsame Bewegung (Maus lässt Abfragen aus) oder
+            # unpünktliche Verarbeitung? Bei langsamer Bewegung liegen die Abstände sauber auf
+            # Vielfachen des Takts, bei Verarbeitungs-Schwankungen sind sie zufällig verteilt.
+            p = 1000.0 / s_i
+            near = [x for x in d if x <= 10 * p]
+            hit = sum(1 for x in near if round(x / p) >= 1 and abs(x - round(x / p) * p) <= 0.2 * p)
+            if len(near) >= 8 and hit >= 0.7 * len(near):
+                return s_i
+    return _snap_rate(hz_c) or hz_c
+
+
+def _count_poll_hz(ts, win_ns=200_000_000, step_ns=20_000_000):
+    """Berichte pro Sekunde aus Zeitfenstern; Fenster mit Pausen (langsame Bewegung) liefern
+    weniger, daher ein oberes Quantil der Fenster (nicht das Maximum)."""
+    n = len(ts)
+    if n < 8:
+        return None
+    rates = []
+    for win in (win_ns, win_ns // 2):           # kurzer Wisch: zur Not 100-ms-Fenster
+        need = int(win * 0.9)
+        s = ts[0]
+        last_start = ts[-1] - need
+        while s <= last_start:
+            i = bisect.bisect_left(ts, s)
+            j = bisect.bisect_right(ts, ts[i] + win) - 1
+            span = ts[j] - ts[i]
+            if j - i >= 6 and span >= need:
+                rates.append((j - i) * 1e9 / span)
+            s = ts[i] + step_ns
+        if len(rates) >= 3:
+            break
+    if not rates:
+        return None
+    rates.sort()
+    return rates[min(len(rates) - 1, int(len(rates) * 0.7))]
 
 
 def _device_path(hdev):
@@ -899,7 +975,7 @@ class InputMonitor:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.mouse = {}                  # hDevice -> deque[(zeitstempel_ns, abstand_ms)]
+        self.mouse = {}                  # hDevice -> deque[zeitstempel_ns der Bewegungsberichte]
         self.keys = deque(maxlen=300)    # Takt: Abstände < 20 ms (mehrere Tasten zugleich)
         self.downs = deque(maxlen=300)   # Tipp-Abstände nur zwischen Tastendrücken
         self._last_down = None
@@ -923,6 +999,13 @@ class InputMonitor:
         self._proc = WNDPROC(self._wndproc)
 
     def start(self):
+        # Python wechselt sonst nur alle 5 ms zwischen Threads: auf ausgelasteten PCs stauen sich
+        # die Mausberichte in der Zeit und kommen gebündelt an. 1 ms hält den Mess-Thread nah dran.
+        try:
+            if sys.getswitchinterval() > 0.001:
+                sys.setswitchinterval(0.001)
+        except Exception:
+            pass
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -950,38 +1033,59 @@ class InputMonitor:
         ('andere Instanz') jetzt der aktive Sensor ist; erst bei klarem Vorsprung wird gewechselt.
         Rückgabe: (ms, Hz, Anzahl, live, Verbindung, VID:PID, aktive_Geräte) oder None."""
         now = time.perf_counter_ns()
+        self._check_stuck_buttons(now)
         cutoff = now - int(2.0 * 1e9)
         with self.lock:
-            streams = {dev: [dt for (t, dt) in dq if t >= cutoff] for dev, dq in self.mouse.items()}
             # Geräte, die länger als 10 s nichts gemeldet haben, vergessen
-            for dev in [d for d, dq in self.mouse.items() if not dq or dq[-1][0] < now - int(10e9)]:
+            for dev in [d for d, dq in self.mouse.items() if not dq or dq[-1] < now - int(10e9)]:
                 del self.mouse[dev]
                 self._last_mouse.pop(dev, None)
+            counts = {}
+            for dev, dq in self.mouse.items():
+                while dq and dq[0] < now - int(3e9):    # nur die letzten 3 s rechnen
+                    dq.popleft()
+                counts[dev] = len(dq) - bisect.bisect_left(dq, cutoff) if dq else 0
+            live = [d for d, c in counts.items() if c >= 8]
+            best = None
+            if live:
+                best = max(live, key=lambda d: counts[d])
+                cur = self._sensor
+                if cur in live and counts[cur] * 2 >= counts[best]:
+                    best = cur                  # aktueller Sensor bleibt, solange er mithält
+                ts = list(self.mouse[best])
             mconn = dict(self._mconn)
-        live = {d: v for d, v in streams.items() if len(v) >= 8}
         if live:
-            best = max(live, key=lambda d: len(live[d]))
-            cur = self._sensor
-            if cur in live and len(live[cur]) * 2 >= len(live[best]):
-                best = cur                      # aktueller Sensor bleibt, solange er mithält
             self._sensor = best
-            data = sorted(live[best])
-            # Eine Maus meldet nur bei Bewegung: bei langsamer Bewegung sind die Abstände Vielfache
-            # des Takts. Der echte Takt steckt in den schnellsten Abständen -> schnellstes Drittel.
-            est = statistics.median(data[:max(4, len(data) // 3)])
+            hz = _estimate_poll_hz(ts)
+            if hz:
+                hist = self._mhist
+                hist.append((now, 1000.0 / hz))
             hist = self._mhist
-            hist.append((now, est))
             while hist and hist[0][0] < now - int(10e9):
                 hist.popleft()
-            # Bester (kleinster) Wert der letzten 10 s: kurzes schnelles Bewegen reicht,
-            # danach bleibt der Wert stabil stehen.
-            med = min(e for (_, e) in hist)
-            conn, vp = mconn.get(best, ("", ""))
-            res = (med, 1000.0 / med if med > 0 else 0.0, len(data), True, conn, vp, len(live))
-            self._last["mouse"] = res
-            return res
+            if hist:
+                # Bester (kleinster) Wert der letzten 10 s: kurzes schnelles Bewegen reicht,
+                # danach bleibt der Wert stabil stehen.
+                med = min(e for (_, e) in hist)
+                conn, vp = mconn.get(best, ("", ""))
+                res = (med, 1000.0 / med if med > 0 else 0.0, counts[best], True, conn, vp, len(live))
+                self._last["mouse"] = res
+                return res
         last = self._last.get("mouse")
         return (last[0], last[1], last[2], False, last[4], last[5], last[6]) if last else None
+
+    def _check_stuck_buttons(self, now):
+        """Fehlt das Loslassen einer Maustaste (z. B. losgelassen über einem Fenster mit
+        Admin-Rechten, im UAC-Dialog oder beim Sperrbildschirm), bliebe die Messung sonst für
+        immer angehalten. Nach 1 s ohne Tastenereignis wird der echte Zustand nachgesehen."""
+        if not self._btn or now - self._btn_time < 1e9:
+            return
+        try:
+            held = any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (1, 2, 4, 5, 6))
+        except Exception:
+            held = False
+        if not held:
+            self._btn = 0
 
     def diag_report(self, seconds=10):
         """Textbericht über die letzten Sekunden Mausberichte (für die Fehlersuche)."""
@@ -1000,6 +1104,13 @@ class InputMonitor:
             lines.append("Gerät %s  (%s %s)" % (hex(d), conn or "?", vp or "?"))
             lines.append("  Berichte gesamt: %d, mit Bewegung: %d, mit Tastenänderung: %d"
                          % (len(de), len(moves), len(btns)))
+            absn = sum(1 for e in moves if len(e) > 6 and e[6] & 0x01)
+            if not d or absn:
+                lines.append("  -> nicht gemessen (%s)" % ("künstliche Eingabe, hDevice 0" if not d
+                             else "absolute Koordinaten: %d Berichte" % absn))
+            est = _estimate_poll_hz([e[0] for e in moves if not e[5]])
+            lines.append("  Abfragerate (Zählung pro Zeitfenster): %s"
+                         % ("%.0f Hz" % est if est else "zu wenig Bewegung"))
             free, held = [], []
             for a, b in zip(moves, moves[1:]):
                 dt = (b[0] - a[0]) / 1e6
@@ -1082,22 +1193,24 @@ class InputMonitor:
                 self._btn = (self._btn | down) & ~up
                 self._btn_time = t
             moved = bool(m.lLastX or m.lLastY)
-            self.evlog.append((t, dev, flags, m.lLastX, m.lLastY, self._btn))
-            if moved:   # nur Berichte mit Bewegung = Sensor-Takt
+            self.evlog.append((t, dev, flags, m.lLastX, m.lLastY, self._btn, m.usFlags))
+            # Nicht gemessen werden:
+            # - absolute Koordinaten (Grafiktablett, Touchscreen, Remote-Desktop/TeamViewer/Parsec,
+            #   virtuelle Maschinen): das ist kein Sensor-Takt
+            # - hDevice 0: künstlich erzeugte Eingaben (Makros/Maus-Software, Steam Input,
+            #   AutoHotkey, Fernsteuerung)
+            if moved and dev and not (m.usFlags & 0x01):
                 if dev not in self._mconn:
                     self._mconn[dev] = (_device_conn_type(dev), _device_vidpid(dev))
                 # Solange eine Maustaste gedrückt ist (und kurz danach) wird nicht gemessen:
                 # der letzte gute Wert bleibt stehen, Tastendrücke können ihn nicht verfälschen.
                 clean = self._btn == 0 and (t - self._btn_time) > 150e6
                 with self.lock:
-                    last = self._last_mouse.get(dev)
-                    if last is not None and clean:
-                        dt = (t - last) / 1e6
-                        if 0.1 < dt <= 50.0:
-                            dq = self.mouse.get(dev)
-                            if dq is None:
-                                dq = self.mouse[dev] = deque(maxlen=1000)
-                            dq.append((t, dt))
+                    if clean:
+                        dq = self.mouse.get(dev)
+                        if dq is None:
+                            dq = self.mouse[dev] = deque(maxlen=40000)
+                        dq.append(t)
                     self._last_mouse[dev] = t
         elif ri.header.dwType == 1:  # Tastatur
             dev = ri.header.hDevice or 0
