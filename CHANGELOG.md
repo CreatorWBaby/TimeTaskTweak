@@ -20,6 +20,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: Netzwerk-Check zeigt alle Spalten ohne Scrollen.
 - Fix: Temperatur: Bei Prozessor-Grafik plus Grafikkarte wird jetzt die Grafikkarte gemessen, und die CPU-Temperatur aus Afterburner wird angezeigt.
 - Neu: Einrichtung von MSI Afterburner + RivaTuner bei der Installation (oder später im Programm): TimeTaskTweak öffnet die offizielle MSI-Seite, führt Schritt für Schritt durch das Setup (RivaTuner angehakt lassen), erkennt die fertige Installation und richtet den automatischen Start ohne Windows-Abfrage ein. Ein automatischer Download ist nicht möglich, weil der MSI-Server direkte Downloads blockiert.
+- Fix: Geführte Afterburner-Einrichtung zeigt den letzten Schritt als erledigt, den Text vollständig und meldet ehrlich, wenn RivaTuner fehlt.
 [en]
 - New: in-game overlay like NVIDIA's: when a game starts, the main window hides and a small overlay appears in a corner of your choice – standard (FPS, ping, mouse) or extended (all chosen values incl. Afterburner). Toggle with a hotkey (Ctrl+Shift+F9). Does not touch the game; works in windowed and borderless fullscreen.
 - New: FPS, 1% lows and average in the overlay (from RivaTuner/MSI Afterburner), with a warning on FPS drops.

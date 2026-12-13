@@ -737,6 +737,9 @@ TR.update({
     'Warte auf die Installation …': ('Waiting for the installation …', 'Ожидание установки …'),
     'Afterburner ist installiert, RivaTuner fehlt noch. Falls du es im Setup abgewählt hast: Afterburner-Setup noch einmal starten und „RivaTuner Statistics Server“ anhaken.': ('Afterburner is installed, RivaTuner is still missing. If you unticked it in the setup: run the Afterburner setup again and tick "RivaTuner Statistics Server".', 'Afterburner установлен, RivaTuner пока нет. Если вы сняли отметку в установщике: запустите установщик Afterburner ещё раз и отметьте «RivaTuner Statistics Server».'),
     'Beide starten ab jetzt automatisch mit TimeTaskTweak.': ('Both now start automatically with TimeTaskTweak.', 'Теперь оба запускаются автоматически вместе с TimeTaskTweak.'),
+    'Afterburner startet ab jetzt automatisch mit TimeTaskTweak. Ohne RivaTuner gibt es keine FPS-Werte.': (
+        'Afterburner now starts automatically with TimeTaskTweak. Without RivaTuner there are no FPS values.',
+        'Теперь Afterburner запускается автоматически вместе с TimeTaskTweak. Без RivaTuner значений FPS не будет.'),
     'Ingame-Overlay: %s': ('In-game overlay: %s', 'Игровой оверлей: %s'),
     '– kein Profil –': ('– no profile –', '– без профиля –'),
     'Hintergrund-Apps aus': ('Background apps off', 'Фоновые приложения выкл.'),
@@ -6268,16 +6271,17 @@ class SetupToolsDialog(QDialog):
         self.timer.timeout.connect(self._poll)
         QTimer.singleShot(100, self._begin)
 
-    def _set_steps(self, ab, rtss):
+    def _set_steps(self, ab, rtss, done=False):
         ok, todo = "<span style='color:#2ecc71'>✔</span>", "<span style='color:#f5a524'>●</span>"
         items = [
             (ab, tr("Auf der MSI-Seite „Download Afterburner“ klicken und die ZIP-Datei speichern.")),
             (ab, tr("ZIP öffnen und <b>MSIAfterburnerSetup.exe</b> starten, Windows-Abfrage mit „Ja“ bestätigen.")),
             (ab and rtss, tr("Im Setup immer „Weiter“ klicken. <b>Wichtig: „RivaTuner Statistics Server“ angehakt lassen</b> – "
                              "danach startet das RivaTuner-Setup, auch dort „Weiter“.")),
-            (False, tr("Fertig – TimeTaskTweak erkennt die Installation von selbst und richtet den automatischen Start ein.")),
+            (done, tr("Fertig – TimeTaskTweak erkennt die Installation von selbst und richtet den automatischen Start ein.")),
         ]
         self.steps.setText("<br>".join("%s&nbsp; %d. %s" % (ok if d else todo, i + 1, t) for i, (d, t) in enumerate(items)))
+        QTimer.singleShot(0, self.adjustSize)
 
     def _begin(self):
         st = tools_state()
@@ -6324,8 +6328,10 @@ class SetupToolsDialog(QDialog):
                 st = tools_state()
                 msg = tr("Fertig! MSI Afterburner: %s · RivaTuner: %s.") % (
                     tr("installiert") if st["ab"] else tr("fehlt"), tr("installiert") if st["rtss"] else tr("fehlt"))
-                if st["ab"]:
+                if st["ab"] and st["rtss"]:
                     msg += " " + tr("Beide starten ab jetzt automatisch mit TimeTaskTweak.")
+                elif st["ab"]:
+                    msg += " " + tr("Afterburner startet ab jetzt automatisch mit TimeTaskTweak. Ohne RivaTuner gibt es keine FPS-Werte.")
                 if len(made) < (1 if not st["rtss"] else 2):
                     msg += " " + tr("Hinweis: Der automatische Start ohne Windows-Abfrage konnte nicht vollständig eingerichtet werden.")
                 self.br.done.emit(bool(st["ab"]), msg)
@@ -6334,8 +6340,9 @@ class SetupToolsDialog(QDialog):
         threading.Thread(target=work, daemon=True).start()
 
     def _done(self, ok, msg):
-        self._set_steps(True, bool(find_rtss())) if ok else None
+        self._set_steps(True, bool(find_rtss()), done=ok) if ok else None
         self.lbl.setText(msg)
+        QTimer.singleShot(0, self.adjustSize)
         self.lbl.setStyleSheet("color:%s;" % ("#2ecc71" if ok else "#f5a524"))
         self.btn_page.setVisible(not ok)
         self.btn_close.setText(tr("Schließen"))
