@@ -520,6 +520,9 @@ TR.update({
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
     'Maus': ('Mouse', 'Мышь'),
+    'Bei CS2 auch Steam komplett beenden.': ('For CS2, also quit Steam completely.', 'Для CS2 также полностью закройте Steam.'),
+    'Datei konnte nicht geschrieben werden: %s': ('Could not write file: %s', 'Не удалось записать файл: %s'),
+    'Bitte zuerst das Spiel schließen.': ('Please close the game first.', 'Сначала закройте игру.'),
     'Sehr hoch': ('Very high', 'Очень высокое'),
     'Sichtfeld (FOV)': ('Field of view (FOV)', 'Поле зрения (FOV)'),
     'Fahrzeug-Empfindlichkeit': ('Vehicle sensitivity', 'Чувствительность в транспорте'),
@@ -2414,14 +2417,15 @@ def _cod_roots():
 SL_GAMES = {
     "fortnite": {
         "name": "Fortnite",
-        "procs": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe"],
+        "procs": ["FortniteClient-Win64-Shipping.exe", "FortniteClient-Win64-Shipping_EAC_EOS.exe",
+                  "FortniteClient-Win64-Shipping_BE.exe", "FortniteClient-Win64-Shipping_EAC.exe", "FortniteLauncher.exe"],
         "roots": lambda: [("fn", d) for d in [_local("FortniteGame", "Saved", "Config")] if os.path.isdir(d)],
         "patterns": ["GameUserSettings.ini", "Input.ini", "Game.ini", "Engine.ini", "ClientSettings.Sav"],
         "note": "Grafik, Maus und Tastenbelegung werden lokal gesichert (ClientSettings.Sav). Fortnite gleicht diese Datei zusätzlich mit deinem Epic-Konto ab – falls nach dem Anwenden alte Tasten auftauchen, im Spiel einmal speichern.",
     },
     "cs2": {
         "name": "Counter-Strike 2",
-        "procs": ["cs2.exe"],
+        "procs": ["cs2.exe", "steam.exe"],
         "roots": _cs2_roots,
         "patterns": ["*.vcfg", "*.vcfg_lastclouded", "*.cfg", "cs2_video.txt"],
         "note": "Gesichert werden Video-Einstellungen, Maus, Tastenbelegung und Konsolenwerte aller Steam-Konten – lokal und die Steam-Cloud-Kopie. Steam zuerst schließen, dann anwenden.",
@@ -2517,9 +2521,17 @@ def sl_save(gid, name):
     return n
 
 
+def _file_hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def sl_apply(gid, name):
     if sl_game_running(gid):
-        raise OSError(tr("Bitte zuerst das Spiel schließen."))
+        raise OSError(tr("Bitte zuerst das Spiel schließen.") + (" " + tr("Bei CS2 auch Steam komplett beenden.") if gid == "cs2" else ""))
     src = os.path.join(SL_DIR, gid, name)
     if not os.path.isdir(src):
         raise OSError(tr("Profil nicht gefunden."))
@@ -2542,7 +2554,13 @@ def sl_apply(gid, name):
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 if os.path.exists(target):
                     os.chmod(target, 0o666)     # Schreibschutz aufheben
-                shutil.copy2(os.path.join(dp, f), target)
+                srcf = os.path.join(dp, f)
+                shutil.copyfile(srcf, target)
+                # WICHTIG: Zeitstempel auf "jetzt" setzen. Mit dem alten Zeitstempel hält Fortnite/Steam
+                # die Cloud-Kopie für neuer und spielt beim Start wieder die alten Einstellungen ein.
+                os.utime(target, None)
+                if _file_hash(srcf) != _file_hash(target):
+                    raise OSError(tr("Datei konnte nicht geschrieben werden: %s") % target)
                 n += 1
     if not n:
         raise OSError(tr("Das Profil passt nicht zu den Ordnern auf diesem PC."))
