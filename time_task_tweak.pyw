@@ -6432,6 +6432,36 @@ class Overlay(RoundedWidget):
                                  tr("TimeTaskTweak läuft im Hintergrund. Rechtsklick auf das Symbol: Anzeigen oder Beenden."),
                                  QSystemTrayIcon.Information, 4000)
 
+    # --- Zweiter Programmstart: dieses Fenster nach vorne holen ---
+    def allow_show_msg(self):
+        self._show_msg = _show_msg_id()
+        try:
+            # auch Nachrichten von einer Instanz ohne Adminrechte annehmen, wenn diese hier Admin ist
+            ctypes.windll.user32.ChangeWindowMessageFilterEx(wt.HWND(int(self.winId())), self._show_msg, 1, None)
+        except Exception:
+            pass
+
+    def nativeEvent(self, event_type, message):
+        try:
+            msg = getattr(self, "_show_msg", 0)
+            if msg and wt.MSG.from_address(int(message)).message == msg:
+                QTimer.singleShot(0, self.bring_to_front)
+                return True, 0
+        except Exception:
+            pass
+        return super().nativeEvent(event_type, message)
+
+    def bring_to_front(self):
+        self.setWindowOpacity(1.0)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        _keep = getattr(self, "_keep_on_screen", None)
+        if _keep:
+            _keep()
+        if getattr(self, "tray", None) is not None:
+            self.tray.update_menu()
+
     def toggle_visible(self):
         if self.isVisible():
             self.hide_to_tray()
@@ -6442,7 +6472,7 @@ class Overlay(RoundedWidget):
                 self.tray.update_menu()
 
     def relaunch_admin(self):
-        params = "" if FROZEN else '"%s"' % os.path.abspath(__file__)
+        params = "--relaunch" if FROZEN else '"%s" --relaunch' % os.path.abspath(__file__)
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
         if rc > 32:
             self.app.quit()
@@ -8069,11 +8099,60 @@ class TrayIcon(QSystemTrayIcon):
             self.overlay.toggle_visible()
 
 
+# V6.7.2: TimeTaskTweak darf nur einmal laufen. Ein zweiter Start holt das laufende Fenster nach vorne
+# (auch aus dem Infobereich) und beendet sich. Erkannt wird das über einen benannten Mutex je
+# Windows-Anmeldung; läuft die erste Instanz als Administrator, liefert Windows "Zugriff verweigert",
+# was ebenfalls "läuft schon" bedeutet.
+_INSTANCE_MUTEX = None
+_SHOW_MSG_NAME = "TimeTaskTweak.ShowExisting"
+
+
+def _show_msg_id():
+    try:
+        return ctypes.windll.user32.RegisterWindowMessageW(_SHOW_MSG_NAME)
+    except Exception:
+        return 0
+
+
+def acquire_single_instance():
+    """True: diese Instanz darf laufen. False: es läuft schon eine (sie wurde nach vorne geholt).
+    Nach "Als Administrator neu starten" (--relaunch) oder einem Update beendet sich die alte
+    Instanz gerade erst: dann wird kurz gewartet, statt sofort aufzugeben."""
+    global _INSTANCE_MUTEX
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, wt.BOOL, wt.LPCWSTR]
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    relaunch = "--relaunch" in sys.argv
+    deadline = time.monotonic() + (20.0 if relaunch else 3.0)
+    signalled = False
+    while True:
+        h = k32.CreateMutexW(None, False, "Local\\TimeTaskTweak.SingleInstance")
+        err = ctypes.get_last_error()
+        if h and err != 183:                          # 183 = ERROR_ALREADY_EXISTS
+            _INSTANCE_MUTEX = h
+            return True
+        if h:
+            k32.CloseHandle(h)
+        if not h and err not in (5, 183):             # anderer Fehler: lieber starten als gar nicht
+            return True
+        if not relaunch and not signalled:
+            signalled = True
+            msg = _show_msg_id()
+            if msg:
+                ctypes.windll.user32.PostMessageW(0xFFFF, msg, 0, 0)   # HWND_BROADCAST
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.25)
+
+
 def main():
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("WBABY.TimeTaskTweak")
     except Exception:
         pass
+    if "--setup-tools" not in sys.argv and not acquire_single_instance():
+        sys.exit(0)
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TimeTaskTweak")
@@ -8122,6 +8201,7 @@ def main():
         overlay.setGeometry(target)
         overlay.setWindowOpacity(0.0)
         overlay.show()
+        overlay.allow_show_msg()
         overlay.start_gpu()
         overlay.refresh_states()
         overlay.net.start()
