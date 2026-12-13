@@ -59,3 +59,9 @@ jobs:
             dist/TimeTaskTweak.exe
           name: ${{ env.RELEASE_NAME }}
           body_path: release_notes.md
+          # Der Code liegt privat in TimeTaskTweak-Source. Installer + EXE kommen ins öffentliche Repo
+          # CreatorWBaby/TimeTaskTweak (dort sucht die Update-Funktion aller Versionen). Token: Secret RELEASES_TOKEN.
+          repository: CreatorWBaby/TimeTaskTweak
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          target_commitish: main

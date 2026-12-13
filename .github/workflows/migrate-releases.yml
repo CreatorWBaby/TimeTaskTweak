@@ -1,0 +1,61 @@
+name: Releases ins oeffentliche Repo uebertragen
+
+# Einmalig von Hand starten (Actions > "Releases ins oeffentliche Repo uebertragen" > Run workflow),
+# nachdem dieses Repo privat ist (TimeTaskTweak-Source) und das oeffentliche Repo CreatorWBaby/TimeTaskTweak existiert.
+# Kopiert alle Releases (Titel, Patch Notes, Installer, EXE) und legt eine README fuer Nutzer an.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SRC: ${{ github.repository }}
+      DST: CreatorWBaby/TimeTaskTweak
+    steps:
+      - name: Pruefen
+        run: |
+          if [ "$SRC" = "$DST" ]; then echo "Dieses Repo heisst noch TimeTaskTweak - zuerst umbenennen."; exit 1; fi
+          if [ -z "${{ secrets.RELEASES_TOKEN }}" ]; then echo "Secret RELEASES_TOKEN fehlt."; exit 1; fi
+
+      - name: README im oeffentlichen Repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          cat > README.md <<'MD'
+          # TimeTaskTweak
+
+          Overlay für Windows: Maus-, Tastatur-, GPU-Latenz, Ping, FPS – plus Latenz-Tweaks mit einem Klick (jederzeit zurücksetzbar).
+
+          **Download:** rechts unter **Releases** die neueste Version öffnen und `TimeTaskTweak_Installer.exe` herunterladen.
+          Das Programm sucht danach selbst nach Updates.
+
+          Coded by W-BABY
+          MD
+          sha=$(gh api "repos/$DST/contents/README.md" --jq .sha 2>/dev/null || true)
+          args=(-X PUT "repos/$DST/contents/README.md" -f message="README" -f content="$(base64 -w0 README.md)")
+          [ -n "$sha" ] && args+=(-f sha="$sha")
+          gh api "${args[@]}" > /dev/null
+
+      - name: Releases kopieren
+        run: |
+          set -e
+          for tag in $(GH_TOKEN=${{ github.token }} gh api "repos/$SRC/releases?per_page=100" --jq '.[].tag_name' | tac); do
+            if GH_TOKEN=${{ secrets.RELEASES_TOKEN }} gh release view "$tag" -R "$DST" > /dev/null 2>&1; then
+              echo "$tag ist schon da"; continue
+            fi
+            rm -rf "rel_$tag"; mkdir "rel_$tag"
+            GH_TOKEN=${{ github.token }} gh release download "$tag" -R "$SRC" -D "rel_$tag"
+            title=$(GH_TOKEN=${{ github.token }} gh api "repos/$SRC/releases/tags/$tag" --jq .name)
+            GH_TOKEN=${{ github.token }} gh api "repos/$SRC/releases/tags/$tag" --jq .body > "notes_$tag.md"
+            case "$title" in ""|v*) title="V${tag#v} – Offizielle Version";; esac
+            GH_TOKEN=${{ secrets.RELEASES_TOKEN }} gh release create "$tag" -R "$DST" --target main \
+              --title "$title" --notes-file "notes_$tag.md" --latest=false rel_$tag/*
+            echo "$tag kopiert"
+          done
+          latest=$(GH_TOKEN=${{ github.token }} gh api "repos/$SRC/releases/latest" --jq .tag_name)
+          GH_TOKEN=${{ secrets.RELEASES_TOKEN }} gh release edit "$latest" -R "$DST" --latest
+          echo "Neueste: $latest"
