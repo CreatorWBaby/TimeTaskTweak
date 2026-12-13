@@ -14,6 +14,11 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Neu: Gaming-Einstellungen mit einem Klick (Windows-Spielmodus, Höchstleistung, Game-DVR aus, Hintergrund-Apps aus, Spielmodus) – mit „Rückgängig“.
 - Neu: Overlay-Design: Position, Größe, Deckkraft, Farben und welche Werte angezeigt werden.
 - Neu: Setting-Locker-Profile als Text-Code teilen (z. B. über Discord), ohne Server.
+- Fix: Ingame-Overlay bleibt jetzt auch über Spielen, die sich selbst ständig „immer im Vordergrund“ setzen.
+- Fix: Setting Locker: Die automatische Sicherung vor dem Anwenden schlug still fehl, wenn eine gesperrte (schreibgeschützte) Fortnite-Datei im Profil lag.
+- Fix: Energieplan „Ultimative Leistung“ wird als Höchstleistung erkannt (vorher Fehler bei den Gaming-Einstellungen).
+- Fix: Netzwerk-Check zeigt alle Spalten ohne Scrollen.
+- Fix: Temperatur: Bei Prozessor-Grafik plus Grafikkarte wird jetzt die Grafikkarte gemessen, und die CPU-Temperatur aus Afterburner wird angezeigt.
 [en]
 - New: in-game overlay like NVIDIA's: when a game starts, the main window hides and a small overlay appears in a corner of your choice – standard (FPS, ping, mouse) or extended (all chosen values incl. Afterburner). Toggle with a hotkey (Ctrl+Shift+F9). Does not touch the game; works in windowed and borderless fullscreen.
 - New: FPS, 1% lows and average in the overlay (from RivaTuner/MSI Afterburner), with a warning on FPS drops.
@@ -24,6 +29,11 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - New: one-click gaming settings (Windows Game Mode, high performance, Game DVR off, background apps off, game mode) – with "Undo".
 - New: overlay design: position, size, opacity, colors and which values are shown.
 - New: share Setting Locker profiles as a text code (e.g. via Discord), no server needed.
+- Fix: the in-game overlay now stays above games that keep setting themselves "always on top".
+- Fix: Setting Locker: the automatic backup before applying silently failed when a locked (read-only) Fortnite file was in the profile.
+- Fix: the "Ultimate Performance" power plan is recognised as high performance (gaming settings showed an error before).
+- Fix: the network check shows all columns without scrolling.
+- Fix: temperature: with integrated graphics plus a graphics card, the graphics card is now measured, and the CPU temperature from Afterburner is shown.
 [ru]
 - Новое: игровой оверлей как у NVIDIA: при запуске игры главное окно скрывается, а в выбранном углу появляется маленький оверлей – стандартный (FPS, пинг, мышь) или расширенный (все выбранные значения, вкл. Afterburner). Вкл/выкл горячей клавишей (Ctrl+Shift+F9). Не вмешивается в игру; работает в оконном и безрамочном режиме.
 - Новое: FPS, 1% low и среднее в оверлее (из RivaTuner/MSI Afterburner) с предупреждением о просадках.
@@ -34,6 +44,11 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Новое: игровые настройки в один клик (игровой режим Windows, высокая производительность, Game DVR выкл., фоновые приложения выкл., игровой режим) – с «Отменить».
 - Новое: оформление оверлея: положение, размер, прозрачность, цвета и отображаемые значения.
 - Новое: делитесь профилями Setting Locker текстовым кодом (например, в Discord), без сервера.
+- Исправлено: игровой оверлей теперь остаётся поверх игр, которые постоянно ставят себя «поверх всех окон».
+- Исправлено: Setting Locker: автоматическая копия перед применением не создавалась, если в профиле был защищённый от записи файл Fortnite.
+- Исправлено: схема питания «Максимальная производительность» распознаётся как высокая производительность.
+- Исправлено: проверка сети показывает все столбцы без прокрутки.
+- Исправлено: температура: при встроенной графике и видеокарте теперь измеряется видеокарта, а температура CPU из Afterburner отображается.
 
 ## V6.4
 [de]

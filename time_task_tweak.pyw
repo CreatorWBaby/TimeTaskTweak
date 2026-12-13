@@ -1614,19 +1614,34 @@ class DxTweak(Tweak):
         return True, ""
 
 
+ULTIMATE_PERF = "e9a42b02-d5df-448d-aa00-03f14749eb61"
+# Pläne, die mindestens so schnell wie "Höchstleistung" sind (auch umbenannte Kopien, z. B. "Ultimative Leistung")
+_FAST_PLAN_RE = re.compile(r"\((?:[^)]*(?:ultimat|höchstleistung|hochleistung|high performance|bitsum|"
+                           r"максимальн|высокая производительность))[^)]*\)", re.I)
+
+
+def fast_plan_active():
+    out = _pc("/getactivescheme").stdout
+    m = GUID_RE.search(out)
+    g = m.group(0).lower() if m else None
+    return g in (HIGH_PERF, ULTIMATE_PERF) or bool(_FAST_PLAN_RE.search(out))
+
+
 class PowerPlanTweak(Tweak):
     def is_on(self, bk):
-        return active_scheme() in (HIGH_PERF, bk.get("power_new"))
+        return active_scheme() == bk.get("power_new") or fast_plan_active()
 
     def apply(self, bk):
         cur = active_scheme()
         if cur and cur not in (HIGH_PERF, bk.get("power_new")):
             bk["power_orig"] = cur
-        if cur in (HIGH_PERF, bk.get("power_new")):
+        if cur in (HIGH_PERF, bk.get("power_new")) or fast_plan_active():
             return True, ""
         r = _pc("/setactive", HIGH_PERF)
-        if r.returncode != 0:
-            m = GUID_RE.search(_pc("/duplicatescheme", HIGH_PERF).stdout)
+        for src in (HIGH_PERF, ULTIMATE_PERF):     # Plan fehlt (z. B. Modern Standby) -> Kopie anlegen
+            if r.returncode == 0:
+                break
+            m = GUID_RE.search(_pc("/duplicatescheme", src).stdout)
             if m:
                 bk["power_new"] = m.group(0).lower()
                 r = _pc("/setactive", bk["power_new"])
@@ -2478,16 +2493,24 @@ class AfterburnerReader:
         return out
 
 
+def ab_main_gpu(vals):
+    """Index der eigentlichen Grafikkarte (höchster Speicher-/Kerntakt), nicht der Prozessor-Grafik."""
+    def per_gpu(nm):
+        return vals.get(nm) or vals.get("gpu " + nm) or {}
+    gpus = set(g for per in vals.values() for g in per)
+
+    def score(g):
+        return tuple(per_gpu(n).get(g, (0, ""))[0] for n in ("memory usage", "core clock", "usage"))
+    return max(gpus, key=score) if gpus else 0
+
+
 def afterburner_text(vals):
     """Hauptwert + Detailzeile für das Overlay. Fehlende Werte werden weggelassen.
     Bei mehreren Grafikkarten (z. B. iGPU + Grafikkarte) wird die mit dem höchsten Speicher-/Kerntakt genommen."""
     def per_gpu(nm):            # "core clock" oder bei Multi-GPU "gpu core clock"
         return vals.get(nm) or vals.get("gpu " + nm) or {}
 
-    gpus = set(g for per in vals.values() for g in per)
-    def score(g):
-        return tuple(per_gpu(n).get(g, (0, ""))[0] for n in ("memory usage", "core clock", "usage"))
-    best = max(gpus, key=score) if gpus else 0
+    best = ab_main_gpu(vals)
 
     def entry(nm):
         per = per_gpu(nm)
@@ -2671,10 +2694,23 @@ def sl_found(gid):
     return any(True for _ in _sl_iter_files(gid))
 
 
+def _rmtree_force(path):
+    """Ordner löschen, auch wenn darin schreibgeschützte Dateien liegen (z. B. gesperrte ClientSettings.Sav).
+    shutil.rmtree(ignore_errors=True) ließ solche Dateien still liegen -> Profil-Sicherung schlug fehl."""
+    def onerror(func, p, _exc):
+        try:
+            os.chmod(p, 0o666)
+            func(p)
+        except OSError:
+            pass
+    if os.path.isdir(path):
+        shutil.rmtree(path, onerror=onerror)
+
+
 def sl_profiles(gid):
     d = os.path.join(SL_DIR, gid)
     try:
-        names = [n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n))]
+        names = [n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)) and not n.endswith(".tmp")]
     except OSError:
         return []
     return sorted(names, key=lambda n: (n == SL_AUTO, n.lower()))
@@ -2686,17 +2722,18 @@ def sl_save(gid, name):
         raise OSError(tr("Bitte einen Profilnamen eingeben."))
     dest = os.path.join(SL_DIR, gid, name)
     tmp = dest + ".tmp"
-    shutil.rmtree(tmp, ignore_errors=True)
+    _rmtree_force(tmp)
     n = 0
     for key, root, rel in _sl_iter_files(gid):
         target = os.path.join(tmp, key, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copy2(os.path.join(root, rel), target)
+        os.chmod(target, 0o666)          # Sperre (Schreibschutz) nicht mit ins Profil übernehmen
         n += 1
     if not n:
-        shutil.rmtree(tmp, ignore_errors=True)
+        _rmtree_force(tmp)
         raise OSError(tr("Keine Einstellungsdateien gefunden. Starte das Spiel einmal und ändere eine Einstellung."))
-    shutil.rmtree(dest, ignore_errors=True)
+    _rmtree_force(dest)
     os.replace(tmp, dest)
     return n
 
@@ -3044,7 +3081,7 @@ def fn_set_lock(lock):
 
 
 def sl_delete(gid, name):
-    shutil.rmtree(os.path.join(SL_DIR, gid, name), ignore_errors=True)
+    _rmtree_force(os.path.join(SL_DIR, gid, name))
 
 
 # ---------------------------------------------------------------------------
@@ -3223,7 +3260,7 @@ def sl_import(path):
                 shutil.copyfileobj(fsrc, fdst)
             n += 1
         if not n:
-            shutil.rmtree(dest, ignore_errors=True)
+            _rmtree_force(dest)
             raise OSError(tr("Die Profildatei enthält keine Einstellungen."))
     return gid, name
 
@@ -3672,8 +3709,15 @@ class TempMonitor:
                         if per:
                             return max(v for v, _u in per.values())
                     return None
-                gpu = first("gpu temperature")
+                # Bei iGPU + Grafikkarte die Temperatur der richtigen Karte nehmen (vorher: die höchste = oft die iGPU)
+                gper = vals.get("gpu temperature") or {}
+                main = ab_main_gpu(vals)
+                gpu = gper[main][0] if main in gper else first("gpu temperature")
                 cpu = first("cpu temperature")
+                if cpu is None:          # Afterburner liefert oft nur "cpu1 temperature", "cpu2 temperature", ...
+                    cores = [v for k, per in vals.items() if re.fullmatch(r"cpu\d+ temperature", k)
+                             for v, _u in per.values()]
+                    cpu = max(cores) if cores else None
                 src = "Afterburner"
             if gpu is None and nv_ok:
                 gpu = _nvsmi_temp()
@@ -5464,16 +5508,68 @@ class MiniOverlay(QWidget):
         lay.addWidget(self.lbl)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update_content)
+        # Manche randlosen Spiele setzen sich selbst laufend nach ganz oben ("immer im Vordergrund").
+        # Dann prüfen wir alle 30 ms und holen das Overlay nur zurück, wenn es wirklich verdeckt ist (kostet praktisch nichts).
+        self.ztimer = QTimer(self)
+        self.ztimer.timeout.connect(self._keep_above)
         self._n = 0
 
     def showEvent(self, e):
         super().showEvent(e)
         self.timer.start(500)
+        self.ztimer.start(30)
+        self._hook_zorder(True)
         self.update_content()
 
     def hideEvent(self, e):
         super().hideEvent(e)
         self.timer.stop()
+        self.ztimer.stop()
+        self._hook_zorder(False)
+
+    _WINEVENTPROC = ctypes.WINFUNCTYPE(None, wt.HANDLE, wt.DWORD, wt.HWND, wt.LONG, wt.LONG, wt.DWORD, wt.DWORD)
+
+    def _hook_zorder(self, on):
+        """Windows meldet uns sofort, wenn sich die Fensterreihenfolge ändert (EVENT_OBJECT_REORDER).
+        WINEVENT_OUTOFCONTEXT: läuft nur in unserem Prozess, nichts wird in das Spiel geladen."""
+        try:
+            u32 = ctypes.windll.user32
+            if on and not getattr(self, "_zhook", None):
+                self._zcb = self._WINEVENTPROC(lambda *_a: self._keep_above())
+                u32.SetWinEventHook.restype = wt.HANDLE
+                u32.SetWinEventHook.argtypes = [wt.DWORD, wt.DWORD, wt.HMODULE, self._WINEVENTPROC,
+                                                wt.DWORD, wt.DWORD, wt.DWORD]
+                self._zhook = u32.SetWinEventHook(0x8004, 0x8004, None, self._zcb, 0, 0, 0x0000 | 0x0002)
+            elif not on and getattr(self, "_zhook", None):
+                u32.UnhookWinEvent.argtypes = [wt.HANDLE]
+                u32.UnhookWinEvent(self._zhook)
+                self._zhook = None
+        except Exception:
+            pass
+
+    def _keep_above(self):
+        """Nur wenn das Vordergrundfenster selbst 'topmost' ist und über uns liegt, neu nach oben holen."""
+        try:
+            u32 = ctypes.windll.user32
+            u32.GetForegroundWindow.restype = wt.HWND
+            u32.GetWindow.restype = wt.HWND
+            u32.GetWindow.argtypes = [wt.HWND, wt.UINT]
+            u32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+            fg = u32.GetForegroundWindow()
+            me = int(self.winId())
+            if not fg or int(fg) == me or not (u32.GetWindowLongW(fg, -20) & 0x8):   # WS_EX_TOPMOST
+                return
+            h = u32.GetWindow(wt.HWND(me), 3)          # GW_HWNDPREV: liegt das Spiel über uns?
+            for _ in range(64):
+                if not h:
+                    return
+                if int(h) == int(fg):
+                    self._topmost()
+                    return
+                h = u32.GetWindow(h, 3)
+            self._topmost()
+        except Exception:
+            pass
 
     def paintEvent(self, _e):
         d = self.ov.design
@@ -5779,7 +5875,10 @@ class NetCheckDialog(QDialog):
         self.tbl.setHorizontalHeaderLabels([tr("Ziel"), "Ø Ping", "Min", "Max", "Jitter", tr("Verlust"), tr("Bewertung")])
         self.tbl.verticalHeader().setVisible(False)
         self.tbl.horizontalHeader().setStretchLastSection(True)
-        self.tbl.setColumnWidth(0, 200)
+        self.tbl.setColumnWidth(0, 160)
+        for c in range(1, 6):
+            self.tbl.setColumnWidth(c, 72)
+        self.setMinimumWidth(820)
         self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.tbl, 1)
         crow = QHBoxLayout()
