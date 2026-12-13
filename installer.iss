@@ -52,12 +52,18 @@ russian.LicenseAccepted=Я прочитал(а) предупреждение и 
 russian.LicenseNotAccepted=Я &отказываюсь (отменить установку)
 
 [CustomMessages]
+german.AbTask=MSI Afterburner + RivaTuner einrichten (kostenlos, vom offiziellen MSI-Server; nötig für FPS, Temperaturen und GPU-Werte)
+english.AbTask=Set up MSI Afterburner + RivaTuner (free, from the official MSI server; needed for FPS, temperatures and GPU values)
+russian.AbTask=Установить MSI Afterburner + RivaTuner (бесплатно, с официального сервера MSI; нужно для FPS, температур и данных GPU)
 german.UninstallName=deinstallieren
 english.UninstallName=uninstall
 russian.UninstallName=удалить
 german.RevertAsk=Sollen die mit TimeTaskTweak geänderten Windows-Einstellungen vor dem Entfernen zurückgesetzt werden?%n%nHinweis: Tweaks, die Administratorrechte brauchen, kann der Deinstaller nicht zurücksetzen. Schalte sie vorher im Programm aus.
 english.RevertAsk=Should the Windows settings changed by TimeTaskTweak be reset before removal?%n%nNote: tweaks that need administrator rights cannot be reset by the uninstaller. Turn them off in the program first.
 russian.RevertAsk=Сбросить настройки Windows, изменённые TimeTaskTweak, перед удалением?%n%nПримечание: твики, требующие прав администратора, деинсталлятор сбросить не может. Сначала выключите их в программе.
+
+[Tasks]
+Name: "abtools"; Description: "{cm:AbTask}"
 
 [Files]
 Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -73,6 +79,8 @@ Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstalle
 Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
 
 [Run]
+; Afterburner/RivaTuner: Download vom MSI-Server + Start-Aufgaben (eine Windows-Abfrage für Adminrechte)
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-tools"; Verb: "runas"; Flags: shellexec waituntilterminated skipifsilent; Tasks: abtools
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; Nach einem Update aus dem Programm (/RELAUNCH=1) startet die neue Version automatisch wieder
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested

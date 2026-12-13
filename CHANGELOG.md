@@ -19,6 +19,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: Energieplan „Ultimative Leistung“ wird als Höchstleistung erkannt (vorher Fehler bei den Gaming-Einstellungen).
 - Fix: Netzwerk-Check zeigt alle Spalten ohne Scrollen.
 - Fix: Temperatur: Bei Prozessor-Grafik plus Grafikkarte wird jetzt die Grafikkarte gemessen, und die CPU-Temperatur aus Afterburner wird angezeigt.
+- Neu: MSI Afterburner + RivaTuner werden auf Wunsch bei der Installation (oder später im Programm) automatisch vom offiziellen MSI-Server geladen, auf die MSI-Signatur geprüft und installiert. Danach starten beide automatisch mit TimeTaskTweak, ohne Windows-Abfrage.
 [en]
 - New: in-game overlay like NVIDIA's: when a game starts, the main window hides and a small overlay appears in a corner of your choice – standard (FPS, ping, mouse) or extended (all chosen values incl. Afterburner). Toggle with a hotkey (Ctrl+Shift+F9). Does not touch the game; works in windowed and borderless fullscreen.
 - New: FPS, 1% lows and average in the overlay (from RivaTuner/MSI Afterburner), with a warning on FPS drops.
@@ -34,6 +35,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: the "Ultimate Performance" power plan is recognised as high performance (gaming settings showed an error before).
 - Fix: the network check shows all columns without scrolling.
 - Fix: temperature: with integrated graphics plus a graphics card, the graphics card is now measured, and the CPU temperature from Afterburner is shown.
+- New: MSI Afterburner + RivaTuner can be downloaded automatically from the official MSI server during installation (or later in the program), checked for the MSI signature and installed. After that both start automatically with TimeTaskTweak, without the Windows prompt.
 [ru]
 - Новое: игровой оверлей как у NVIDIA: при запуске игры главное окно скрывается, а в выбранном углу появляется маленький оверлей – стандартный (FPS, пинг, мышь) или расширенный (все выбранные значения, вкл. Afterburner). Вкл/выкл горячей клавишей (Ctrl+Shift+F9). Не вмешивается в игру; работает в оконном и безрамочном режиме.
 - Новое: FPS, 1% low и среднее в оверлее (из RivaTuner/MSI Afterburner) с предупреждением о просадках.
@@ -49,6 +51,7 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Исправлено: схема питания «Максимальная производительность» распознаётся как высокая производительность.
 - Исправлено: проверка сети показывает все столбцы без прокрутки.
 - Исправлено: температура: при встроенной графике и видеокарте теперь измеряется видеокарта, а температура CPU из Afterburner отображается.
+- Новое: MSI Afterburner + RivaTuner по желанию автоматически загружаются с официального сервера MSI при установке (или позже в программе), проверяется подпись MSI, и выполняется установка. После этого оба запускаются вместе с TimeTaskTweak без запроса Windows.
 
 ## V6.4
 [de]

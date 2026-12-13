@@ -713,6 +713,35 @@ TR.update({
     'Verzögerung Ø %.1f ms': ('delay avg %.1f ms', 'задержка ср. %.1f мс'),
     '%s: keine TCP-Verbindung → Internet': ('%s: no TCP connection → internet', '%s: нет TCP-соединения → интернет'),
     'Automatisch: Programm im Vordergrund': ('Automatic: program in the foreground', 'Автоматически: программа на переднем плане'),
+    'Afterburner + RivaTuner automatisch einrichten': ('Set up Afterburner + RivaTuner automatically', 'Автоматически установить Afterburner + RivaTuner'),
+    'Afterburner und RivaTuner mit TimeTaskTweak starten': ('Start Afterburner and RivaTuner with TimeTaskTweak', 'Запускать Afterburner и RivaTuner вместе с TimeTaskTweak'),
+    'Das Setup ist nicht gültig von MSI signiert – aus Sicherheitsgründen abgebrochen.': ('The setup is not validly signed by MSI – cancelled for security reasons.', 'Установщик не имеет действительной подписи MSI – отменено из соображений безопасности.'),
+    'Der Download ist beschädigt (keine ZIP-Datei).': ('The download is damaged (not a ZIP file).', 'Загрузка повреждена (не ZIP-файл).'),
+    'Die Installation von MSI Afterburner ist fehlgeschlagen (Code %d).': ('Installing MSI Afterburner failed (code %d).', 'Установка MSI Afterburner не удалась (код %d).'),
+    'Download vom MSI-Server fehlgeschlagen: %s': ('Download from the MSI server failed: %s', 'Загрузка с сервера MSI не удалась: %s'),
+    'Du kannst Afterburner auch selbst von der offiziellen MSI-Seite installieren.': ('You can also install Afterburner yourself from the official MSI page.', 'Можно установить Afterburner и вручную с официальной страницы MSI.'),
+    'Entpacke …': ('Unpacking …', 'Распаковка …'),
+    'Fertig! MSI Afterburner: %s · RivaTuner: %s.': ('Done! MSI Afterburner: %s · RivaTuner: %s.', 'Готово! MSI Afterburner: %s · RivaTuner: %s.'),
+    'Fertig.': ('Done.', 'Готово.'),
+    'Für FPS, 1%-Lows, Temperaturen und GPU-Werte braucht TimeTaskTweak MSI Afterburner und RivaTuner (kostenlos). Jetzt automatisch vom offiziellen MSI-Server installieren?': ('For FPS, 1% lows, temperatures and GPU values TimeTaskTweak needs MSI Afterburner and RivaTuner (free). Install them automatically from the official MSI server now?', 'Для FPS, 1% low, температур и данных GPU TimeTaskTweak нужны MSI Afterburner и RivaTuner (бесплатно). Установить их сейчас с официального сервера MSI?'),
+    'Hinweis: Der automatische Start ohne Windows-Abfrage konnte nicht vollständig eingerichtet werden.': ('Note: automatic start without the Windows prompt could not be fully set up.', 'Примечание: автозапуск без запроса Windows настроить полностью не удалось.'),
+    'Im Download wurde kein Afterburner-Setup gefunden.': ('No Afterburner setup was found in the download.', 'В загрузке не найден установщик Afterburner.'),
+    'Installiere MSI Afterburner und RivaTuner …': ('Installing MSI Afterburner and RivaTuner …', 'Установка MSI Afterburner и RivaTuner …'),
+    'Installiert beides vom offiziellen MSI-Server (falls nötig) und richtet den Start ohne Windows-Abfrage ein.': ('Installs both from the official MSI server (if needed) and sets up starting without the Windows prompt.', 'Устанавливает оба с официального сервера MSI (при необходимости) и настраивает запуск без запроса Windows.'),
+    'Jetzt einrichten': ('Set up now', 'Установить сейчас'),
+    'Lade MSI Afterburner … %d MB': ('Downloading MSI Afterburner … %d MB', 'Загрузка MSI Afterburner … %d МБ'),
+    'MSI Afterburner + RivaTuner einrichten': ('Set up MSI Afterburner + RivaTuner', 'Установка MSI Afterburner + RivaTuner'),
+    'Nicht mehr fragen': ("Don't ask again", 'Больше не спрашивать'),
+    'Offizielle Download-Seite öffnen': ('Open official download page', 'Открыть официальную страницу загрузки'),
+    'Prüfe digitale Signatur von MSI …': ('Checking MSI digital signature …', 'Проверка цифровой подписи MSI …'),
+    'Richte automatischen Start ein …': ('Setting up automatic start …', 'Настройка автозапуска …'),
+    'RivaTuner fehlt noch – bitte über die offizielle Seite nachinstallieren.': ('RivaTuner is still missing – please install it from the official page.', 'RivaTuner всё ещё отсутствует – установите его с официальной страницы.'),
+    'Startet …': ('Starting …', 'Запуск …'),
+    'Takt, Power-Limit und Lüfterkurve stellst du in Afterburner ein und speicherst sie dort als Profil 1–5. TimeTaskTweak lädt dieses Profil dann bei jedem Start.\nNach „automatisch einrichten“ starten Afterburner und RivaTuner ohne Windows-Abfrage. Nur das Laden eines Profils fragt Windows weiterhin nach (Afterburner braucht Adminrechte).': ('Set clock, power limit and fan curve in Afterburner and save them there as profile 1–5. TimeTaskTweak then loads this profile on every start.\nAfter "set up automatically", Afterburner and RivaTuner start without the Windows prompt. Only loading a profile still asks Windows (Afterburner needs admin rights).', 'Частоты, лимит мощности и кривую вентилятора задайте в Afterburner и сохраните как профиль 1–5. TimeTaskTweak загружает этот профиль при каждом запуске.\nПосле «автоматической установки» Afterburner и RivaTuner запускаются без запроса Windows. Только загрузка профиля по-прежнему вызывает запрос (Afterburner нужны права администратора).'),
+    'TimeTaskTweak braucht MSI Afterburner und RivaTuner für FPS, 1%-Lows, Temperaturen und GPU-Werte. Beide sind kostenlos. Sie werden nicht mitgeliefert (das sind MSI-Programme), sondern das offizielle Setup wird direkt vom MSI-Server geladen, die Signatur von MSI geprüft und still installiert. Danach starten beide automatisch mit TimeTaskTweak, ohne Windows-Abfrage.': ('TimeTaskTweak needs MSI Afterburner and RivaTuner for FPS, 1% lows, temperatures and GPU values. Both are free. They are not bundled (they are MSI programs); instead the official setup is downloaded directly from the MSI server, its MSI signature is checked and it is installed silently. After that both start automatically with TimeTaskTweak, without the Windows prompt.', 'TimeTaskTweak нужны MSI Afterburner и RivaTuner для FPS, 1% low, температур и данных GPU. Оба бесплатны. Они не входят в комплект (это программы MSI): официальный установщик загружается прямо с сервера MSI, проверяется подпись MSI и выполняется тихая установка. После этого оба запускаются вместе с TimeTaskTweak без запроса Windows.'),
+    'Verbinde mit dem MSI-Server …': ('Connecting to the MSI server …', 'Подключение к серверу MSI …'),
+    'fehlt': ('missing', 'отсутствует'),
+    'installiert': ('installed', 'установлен'),
     'Ingame-Overlay: %s': ('In-game overlay: %s', 'Игровой оверлей: %s'),
     '– kein Profil –': ('– no profile –', '– без профиля –'),
     'Hintergrund-Apps aus': ('Background apps off', 'Фоновые приложения выкл.'),
@@ -1894,7 +1923,7 @@ def ab_settings():
     except ValueError:
         prof = 0
     return {"path": find_afterburner(),
-            "autostart": _ttt_get("AB_Autostart", "0") == "1",
+            "autostart": _ttt_get("AB_Autostart", "1") == "1",
             "profile": prof if 0 <= prof <= 5 else 0}
 
 
@@ -1920,8 +1949,8 @@ def ab_launch(path, args=""):
 def ab_apply_on_start():
     """Wird beim Start von TimeTaskTweak aufgerufen. Gibt eine kurze Meldung zurück oder ''."""
     s = ab_settings()
-    if not s["path"] or not (s["autostart"] or s["profile"]):
-        return ""
+    if not s["path"] or not s["profile"]:
+        return ""                       # Starten übernimmt tools_autostart() (ohne Windows-Abfrage)
     running = afterburner_running()
     if not running and not s["autostart"]:
         return ""                       # Profil nur anwenden, wenn Afterburner läuft oder gestartet werden soll
@@ -4127,6 +4156,199 @@ class GameWatcher:
 GAME_WATCH = None
 
 # ---------------------------------------------------------------------------
+# MSI Afterburner + RivaTuner Statistics Server: einrichten und automatisch starten (V6.5)
+# Die MSI-Dateien dürfen nicht mitgeliefert werden. Deshalb lädt TimeTaskTweak das offizielle Setup direkt
+# vom MSI-Server, prüft die digitale Signatur (Micro-Star) und installiert es.
+# Damit Afterburner/RTSS ohne Windows-Abfrage (UAC) starten, legt die Einrichtung zwei geplante Aufgaben an.
+# ---------------------------------------------------------------------------
+AB_PAGE = "https://www.msi.com/Landing/afterburner/graphics-card-tools"
+RTSS_DEFAULT_PATHS = [r"C:\Program Files (x86)\RivaTuner Statistics Server\RTSS.exe",
+                      r"C:\Program Files\RivaTuner Statistics Server\RTSS.exe"]
+TASK_FOLDER = "\\TimeTaskTweak\\"
+TASK_AB, TASK_RTSS = "MSI Afterburner", "RivaTuner Statistics Server"
+
+
+def find_rtss():
+    for p in RTSS_DEFAULT_PATHS:
+        if os.path.isfile(p):
+            return p
+    for base in (r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+                 r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"):
+        for sub in ("RTSS", "RivaTuner Statistics Server"):
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base + "\\" + sub) as k:
+                    v = str(winreg.QueryValueEx(k, "UninstallString")[0]).strip('"')
+                    cand = os.path.join(os.path.dirname(v), "RTSS.exe")
+                    if os.path.isfile(cand):
+                        return cand
+            except OSError:
+                pass
+    ab = find_afterburner()
+    if ab:
+        cand = os.path.join(os.path.dirname(os.path.dirname(ab)), "RivaTuner Statistics Server", "RTSS.exe")
+        if os.path.isfile(cand):
+            return cand
+    return ""
+
+
+def tools_state():
+    """{'ab': pfad, 'rtss': pfad, 'ab_run': bool, 'rtss_run': bool}"""
+    names = {n.lower() for n, _p in list_processes()}
+    return {"ab": find_afterburner(), "rtss": find_rtss(),
+            "ab_run": "msiafterburner.exe" in names, "rtss_run": "rtss.exe" in names}
+
+
+def _ps(cmd, timeout=60):
+    return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
+                          capture_output=True, text=True, timeout=timeout, creationflags=CREATE_NO_WINDOW)
+
+
+def _ps_str(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def _msi_signed(path):
+    """True, wenn die Datei gültig von Micro-Star (MSI) signiert ist."""
+    r = _ps("$s = Get-AuthenticodeSignature -LiteralPath %s; \"$($s.Status)|$($s.SignerCertificate.Subject)\"" % _ps_str(path))
+    out = (r.stdout or "").strip()
+    return out.startswith("Valid|") and "micro-star" in out.lower()
+
+
+def ab_download_install(progress=lambda pct, text: None):
+    """Lädt das offizielle Afterburner-Setup (enthält RivaTuner) vom MSI-Server und installiert es still.
+    Braucht Administratorrechte. Wirft OSError mit verständlicher Meldung."""
+    ua = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TimeTaskTweak/" + APP_VERSION}
+    progress(0, tr("Verbinde mit dem MSI-Server …"))
+    try:
+        req = urllib.request.Request("https://www.msi.com/api/v1/get_token?date=" + time.strftime("%Y%m%d%H"), headers=ua)
+        raw = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace").strip()
+        try:
+            tok = json.loads(raw)
+            if isinstance(tok, dict):
+                tok = tok.get("token") or tok.get("data") or ""
+        except ValueError:
+            tok = raw
+        tok = str(tok).strip().strip('"')
+        url = "https://download.msi.com/uti_exe/vga/MSIAfterburnerSetup.zip" + ("?__token__=" + tok if tok else "")
+        tmp = tempfile.mkdtemp(prefix="ttt_ab_")
+        zpath = os.path.join(tmp, "afterburner.zip")
+        with urllib.request.urlopen(urllib.request.Request(url, headers=ua), timeout=60) as r, open(zpath, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if total:
+                    progress(int(done * 80 / total), tr("Lade MSI Afterburner … %d MB") % (done // 1048576))
+    except Exception as e:
+        raise OSError(tr("Download vom MSI-Server fehlgeschlagen: %s") % e)
+    progress(82, tr("Entpacke …"))
+    try:
+        with zipfile.ZipFile(zpath) as z:
+            setup = next((n for n in z.namelist() if re.match(r"^(.*/)?MSIAfterburnerSetup.*\.exe$", n, re.I)), None)
+            if not setup:
+                raise OSError(tr("Im Download wurde kein Afterburner-Setup gefunden."))
+            z.extract(setup, tmp)
+            exe = os.path.join(tmp, setup)
+    except zipfile.BadZipFile:
+        raise OSError(tr("Der Download ist beschädigt (keine ZIP-Datei)."))
+    progress(85, tr("Prüfe digitale Signatur von MSI …"))
+    if not _msi_signed(exe):
+        raise OSError(tr("Das Setup ist nicht gültig von MSI signiert – aus Sicherheitsgründen abgebrochen."))
+    progress(88, tr("Installiere MSI Afterburner und RivaTuner …"))
+    rc = subprocess.run([exe, "/S"], timeout=600).returncode
+    shutil.rmtree(tmp, ignore_errors=True)
+    if rc != 0 or not find_afterburner():
+        raise OSError(tr("Die Installation von MSI Afterburner ist fehlgeschlagen (Code %d).") % rc)
+
+
+def create_start_tasks():
+    """Geplante Aufgaben für Afterburner/RTSS (höchste Rechte, nur bei Bedarf gestartet). Braucht Adminrechte."""
+    user = "%s\\%s" % (os.environ.get("USERDOMAIN", ""), getpass.getuser())
+    made = []
+    for name, path in ((TASK_AB, find_afterburner()), (TASK_RTSS, find_rtss())):
+        if not path:
+            continue
+        cmd = ("$a = New-ScheduledTaskAction -Execute %s -WorkingDirectory %s; "
+               "$p = New-ScheduledTaskPrincipal -UserId %s -LogonType Interactive -RunLevel Highest; "
+               "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0; "
+               "Register-ScheduledTask -TaskPath %s -TaskName %s -Action $a -Principal $p -Settings $s -Force | Out-Null"
+               % (_ps_str(path), _ps_str(os.path.dirname(path)), _ps_str(user), _ps_str(TASK_FOLDER), _ps_str(name)))
+        if _ps(cmd).returncode == 0:
+            made.append(name)
+    return made
+
+
+def remove_start_tasks():
+    for name in (TASK_AB, TASK_RTSS):
+        subprocess.run(["schtasks", "/Delete", "/F", "/TN", TASK_FOLDER + name], capture_output=True,
+                       timeout=20, creationflags=CREATE_NO_WINDOW)
+
+
+def _run_task(name):
+    r = subprocess.run(["schtasks", "/Run", "/TN", TASK_FOLDER + name], capture_output=True,
+                       timeout=20, creationflags=CREATE_NO_WINDOW)
+    return r.returncode == 0
+
+
+def _ab_start_minimized(ab):
+    """Afterburner-Einstellung 'Minimiert starten' setzen, falls in der Konfiguration vorhanden (Admin)."""
+    cfg = os.path.join(os.path.dirname(ab), "Profiles", "MSIAfterburner.cfg")
+    try:
+        with open(cfg, encoding="utf-8", errors="replace") as f:
+            s = f.read()
+        s2 = re.sub(r"(?m)^StartMinimized=\d+", "StartMinimized=1", s)
+        if s2 != s:
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(s2)
+    except OSError:
+        pass
+
+
+def tools_autostart():
+    """Beim Start von TimeTaskTweak: Afterburner und RivaTuner starten, falls installiert und nicht aktiv.
+    Gibt eine Meldung zurück oder ''. Ohne geplante Aufgabe: Afterburner mit Windows-Abfrage (UAC)."""
+    if _ttt_get("AB_Autostart", "1") != "1":
+        return ""
+    st = tools_state()
+    msgs = []
+    if st["ab"] and not st["ab_run"]:
+        if not _run_task(TASK_AB) and not ab_launch(st["ab"]):
+            msgs.append(tr("MSI Afterburner konnte nicht gestartet werden."))
+    if st["rtss"] and not st["rtss_run"]:
+        if not _run_task(TASK_RTSS):
+            try:
+                ctypes.windll.shell32.ShellExecuteW(None, "open", st["rtss"], None, os.path.dirname(st["rtss"]), 7)
+            except Exception:
+                pass
+    return " ".join(msgs)
+
+
+def setup_tools(progress=lambda pct, text: None):
+    """Komplette Einrichtung (läuft mit Adminrechten): installieren falls nötig, Start-Aufgaben, Overlay-Werte an."""
+    if not find_afterburner():
+        ab_download_install(progress)
+    ab = find_afterburner()
+    if ab:
+        _ab_start_minimized(ab)
+    progress(95, tr("Richte automatischen Start ein …"))
+    made = create_start_tasks()
+    _ttt_set("AB_Autostart", "1")
+    _ttt_set("ShowAfterburner", "1")
+    progress(100, tr("Fertig."))
+    return made
+
+
+def relaunch_setup_tools():
+    """Startet die Einrichtung mit Adminrechten (eine Windows-Abfrage)."""
+    params = "--setup-tools" if FROZEN else '"%s" --setup-tools' % os.path.abspath(__file__)
+    return ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1) > 32
+
+
+# ---------------------------------------------------------------------------
 # GUI (PySide6)
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
@@ -4139,7 +4361,7 @@ from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBox
                                QSystemTrayIcon, QMenu, QDialog, QCheckBox, QFileDialog,
                                QListWidget, QListWidgetItem, QTabWidget, QFormLayout, QSpinBox,
                                QDoubleSpinBox, QGridLayout, QColorDialog, QKeySequenceEdit, QTableWidget,
-                               QTableWidgetItem)
+                               QTableWidgetItem, QProgressBar, QMessageBox)
 
 BTN_CSS = """
 QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
@@ -6055,6 +6277,78 @@ class ShareCodeDialog(QDialog):
         return self.ed.toPlainText()
 
 
+class SetupBridge(QObject):
+    progress = Signal(int, str)
+    done = Signal(bool, str)
+
+
+class SetupToolsDialog(QDialog):
+    """Einrichtung von MSI Afterburner + RivaTuner (läuft mit Adminrechten, z. B. direkt nach der Installation)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("TimeTaskTweak – MSI Afterburner + RivaTuner")
+        self.setStyleSheet(DLG_CSS + "QProgressBar{background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.15);"
+                           "border-radius:6px;color:#e8ecf4;text-align:center;} QProgressBar::chunk{background:#1f9d55;border-radius:6px;}")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        h = QLabel(tr("MSI Afterburner + RivaTuner einrichten"))
+        h.setStyleSheet("font: 600 15px 'Segoe UI';")
+        lay.addWidget(h)
+        info = QLabel(tr("TimeTaskTweak braucht MSI Afterburner und RivaTuner für FPS, 1%-Lows, Temperaturen und GPU-Werte. "
+                         "Beide sind kostenlos. Sie werden nicht mitgeliefert (das sind MSI-Programme), sondern das offizielle Setup wird direkt "
+                         "vom MSI-Server geladen, die Signatur von MSI geprüft und still installiert. Danach starten beide "
+                         "automatisch mit TimeTaskTweak, ohne Windows-Abfrage."))
+        info.setWordWrap(True)
+        info.setStyleSheet("color:#8a93a6; font: 12px 'Segoe UI';")
+        lay.addWidget(info)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 100)
+        lay.addWidget(self.bar)
+        self.lbl = QLabel(tr("Startet …"))
+        self.lbl.setWordWrap(True)
+        lay.addWidget(self.lbl)
+        row = QHBoxLayout()
+        self.btn_page = QPushButton(tr("Offizielle Download-Seite öffnen"))
+        self.btn_page.setVisible(False)
+        self.btn_page.clicked.connect(lambda: os.startfile(AB_PAGE))
+        row.addWidget(self.btn_page)
+        row.addStretch(1)
+        self.btn_close = QPushButton(tr("Schließen"))
+        self.btn_close.setEnabled(False)
+        self.btn_close.clicked.connect(self.accept)
+        row.addWidget(self.btn_close)
+        lay.addLayout(row)
+        self.br = SetupBridge()
+        self.br.progress.connect(lambda p, t: (self.bar.setValue(p), self.lbl.setText(t)))
+        self.br.done.connect(self._done)
+        QTimer.singleShot(200, self._start)
+
+    def _start(self):
+        def work():
+            try:
+                made = setup_tools(lambda p, t: self.br.progress.emit(p, t))
+                st = tools_state()
+                msg = tr("Fertig! MSI Afterburner: %s · RivaTuner: %s.") % (
+                    tr("installiert") if st["ab"] else tr("fehlt"), tr("installiert") if st["rtss"] else tr("fehlt"))
+                if len(made) < 2:
+                    msg += " " + tr("Hinweis: Der automatische Start ohne Windows-Abfrage konnte nicht vollständig eingerichtet werden.")
+                if not st["rtss"]:
+                    msg += " " + tr("RivaTuner fehlt noch – bitte über die offizielle Seite nachinstallieren.")
+                self.br.done.emit(bool(st["ab"] and st["rtss"]), msg)
+            except Exception as e:
+                self.br.done.emit(False, str(e) + "\n" + tr("Du kannst Afterburner auch selbst von der offiziellen MSI-Seite installieren."))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _done(self, ok, msg):
+        self.bar.setValue(100 if ok else self.bar.value())
+        self.lbl.setText(msg)
+        self.lbl.setStyleSheet("color:%s;" % ("#2ecc71" if ok else "#f5a524"))
+        self.btn_page.setVisible(not ok)
+        self.btn_close.setEnabled(True)
+
+
 class SettingLockerDialog(QDialog):
     """Setting Locker: Einstellungen pro Spiel als Profile speichern und schnell wechseln."""
 
@@ -6404,7 +6698,11 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         self.cb_show = QCheckBox(tr("Afterburner-Werte im Overlay anzeigen"))
         self.cb_show.setChecked(show_afterburner())
         lay.addWidget(self.cb_show)
-        self.cb_auto = QCheckBox(tr("Afterburner mit TimeTaskTweak starten"))
+        b_setup = QPushButton("⬇ " + tr("Afterburner + RivaTuner automatisch einrichten"))
+        b_setup.setToolTip(tr("Installiert beides vom offiziellen MSI-Server (falls nötig) und richtet den Start ohne Windows-Abfrage ein."))
+        b_setup.clicked.connect(relaunch_setup_tools)
+        lay.addWidget(b_setup)
+        self.cb_auto = QCheckBox(tr("Afterburner und RivaTuner mit TimeTaskTweak starten"))
         self.cb_auto.setChecked(s["autostart"])
         lay.addWidget(self.cb_auto)
         r = QHBoxLayout()
@@ -6420,8 +6718,8 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
 
         hint = QLabel(tr("Takt, Power-Limit und Lüfterkurve stellst du in Afterburner ein und speicherst sie dort "
                          "als Profil 1–5. TimeTaskTweak lädt dieses Profil dann bei jedem Start.\n"
-                         "Afterburner braucht Administratorrechte: Windows fragt deshalb beim Start nach, "
-                         "außer TimeTaskTweak läuft selbst als Administrator."))
+                         "Nach „automatisch einrichten“ starten Afterburner und RivaTuner ohne Windows-Abfrage. "
+                         "Nur das Laden eines Profils fragt Windows weiterhin nach (Afterburner braucht Adminrechte)."))
         hint.setWordWrap(True)
         hint.setStyleSheet("color:#6b7385; font: 11px 'Segoe UI';")
         lay.addWidget(hint)
@@ -6732,6 +7030,9 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TimeTaskTweak")
+    if "--setup-tools" in sys.argv:            # Einrichtung Afterburner/RivaTuner (mit Adminrechten)
+        SetupToolsDialog().exec()
+        sys.exit(0)
 
     monitor = InputMonitor()
     monitor.start()
@@ -6777,9 +7078,10 @@ def main():
         overlay.refresh_states()
         overlay.net.start()
         try:
-            msg = ab_apply_on_start()
+            msg = " ".join(x for x in (tools_autostart(), ab_apply_on_start()) if x)
         except Exception as e:
             msg = str(e)
+        QTimer.singleShot(2500, ask_tools)
         if msg and tray is not None:
             tray.showMessage("TimeTaskTweak", msg, QSystemTrayIcon.Warning, 5000)
         splash.morph(target)
@@ -6820,6 +7122,31 @@ def main():
         updater.whats_new_check()
         updater.check(False)
     QTimer.singleShot(6000, start_updates)
+
+    def ask_tools():
+        """Fehlen Afterburner/RivaTuner, einmal pro Start anbieten, sie einzurichten."""
+        try:
+            if _ttt_get("AB_Ask", "1") != "1":
+                return
+            st = tools_state()
+            if st["ab"] and st["rtss"]:
+                return
+        except Exception:
+            return
+        box = QMessageBox(overlay)
+        box.setWindowTitle("TimeTaskTweak")
+        box.setIcon(QMessageBox.Information)
+        box.setText(tr("Für FPS, 1%-Lows, Temperaturen und GPU-Werte braucht TimeTaskTweak MSI Afterburner und RivaTuner (kostenlos). "
+                       "Jetzt automatisch vom offiziellen MSI-Server installieren?"))
+        b_yes = box.addButton(tr("Jetzt einrichten"), QMessageBox.AcceptRole)
+        box.addButton(tr("Später"), QMessageBox.RejectRole)
+        b_never = box.addButton(tr("Nicht mehr fragen"), QMessageBox.DestructiveRole)
+        box.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        box.exec()
+        if box.clickedButton() is b_yes:
+            relaunch_setup_tools()
+        elif box.clickedButton() is b_never:
+            _ttt_set("AB_Ask", "0")
 
     splash.finished_intro.connect(go)
     splash.start()
