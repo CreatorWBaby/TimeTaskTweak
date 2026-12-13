@@ -180,6 +180,17 @@ DETAILS = {
                 "Restores the saved original values (Windows default: 1 / 6 / 10).",
                 "Восстанавливает сохранённые исходные значения (по умолчанию в Windows: 1 / 6 / 10)."),
     },
+    "afterburner": {
+        "what": ("Zeigt im Overlay eine zusätzliche Zeile mit den Werten aus MSI Afterburner: GPU-Temperatur, Auslastung, Kerntakt, VRAM, Lüfter, Power, FPS und CPU. Afterburner muss dafür laufen. Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest.",
+                 "Adds a line to the overlay with values from MSI Afterburner: GPU temperature, usage, core clock, VRAM, fan, power, FPS and CPU. Afterburner must be running. Choose which values exist in Afterburner under Settings › Monitoring.",
+                 "Добавляет в оверлей строку со значениями из MSI Afterburner: температура, загрузка и частота GPU, видеопамять, вентилятор, мощность, FPS и CPU. Afterburner должен быть запущен. Какие значения доступны, задаётся в Afterburner: Настройки › Мониторинг."),
+        "tech": ("Liest nur den gemeinsamen Speicher „MAHMSharedMemory“ von Afterburner. Es wird nichts an Afterburner, Takt oder Lüfter verändert. Einstellung: HKCU\\Software\\TimeTaskTweak: ShowAfterburner=1.",
+                 "Only reads Afterburner's shared memory “MAHMSharedMemory”. Nothing in Afterburner, clocks or fans is changed. Setting: HKCU\\Software\\TimeTaskTweak: ShowAfterburner=1.",
+                 "Только читает общую память Afterburner «MAHMSharedMemory». В Afterburner, частотах и вентиляторах ничего не меняется. Настройка: HKCU\\Software\\TimeTaskTweak: ShowAfterburner=1."),
+        "off": ("Blendet die Afterburner-Zeile im Overlay wieder aus.",
+                "Hides the Afterburner line in the overlay again.",
+                "Снова скрывает строку Afterburner в оверлее."),
+    },
     "kb_repeat": {
         "what": ("Verkürzt die Wartezeit, bis sich eine gedrückt gehaltene Taste wiederholt, und stellt die Wiederholgeschwindigkeit auf das Maximum. Das ändert nicht die Hardware-Latenz der Tastatur, sondern nur das Wiederholverhalten.",
                  "Shortens the delay before a held-down key starts repeating and sets the repeat rate to the maximum. This does not change the keyboard's hardware latency, only its repeat behavior.",
@@ -412,6 +423,10 @@ TR.update({
     "Afterburner:": ("Afterburner:", "Afterburner:"),
     "Lüfter": ("Fan", "Вент."),
     "nicht gestartet": ("not running", "не запущен"),
+    "Afterburner-Werte im Overlay": ("Afterburner values in overlay", "Значения Afterburner в оверлее"),
+    "GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, FPS aus MSI Afterburner anzeigen":
+        ("Show GPU temperature, usage, clock, VRAM, fan, FPS from MSI Afterburner",
+         "Показывать температуру, загрузку, частоту GPU, видеопамять, вентилятор, FPS из MSI Afterburner"),
     "Werte aus MSI Afterburner.\nStarte Afterburner, dann erscheinen hier Temperatur, Auslastung, Takt usw.\n"
     "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest.":
         ("Values from MSI Afterburner.\nStart Afterburner and temperature, usage, clock etc. appear here.\n"
@@ -1517,12 +1532,40 @@ G_WIN = "Windows & Gaming"
 G_BOOT = "msconfig / Boot (Admin)"
 G_SYS = "System-Scheduler (Admin)"
 G_NV = "NVIDIA-Systemsteuerung"
-TWEAK_GROUPS = [G_INPUT, G_WIN, G_BOOT, G_SYS, G_NV]
+G_AB = "MSI Afterburner"
+TWEAK_GROUPS = [G_AB, G_INPUT, G_WIN, G_BOOT, G_SYS, G_NV]
+
+
+def show_afterburner():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+            return str(winreg.QueryValueEx(k, "ShowAfterburner")[0]) == "1"
+    except OSError:
+        return False
+
+
+class AfterburnerTweak(Tweak):
+    """Kein Windows-Tweak: blendet die Afterburner-Werte im Overlay ein/aus."""
+    def _set(self, v):
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
+            winreg.SetValueEx(k, "ShowAfterburner", 0, winreg.REG_SZ, v)
+        return True, ""
+
+    def is_on(self, bk):
+        return show_afterburner()
+
+    def apply(self, bk):
+        return self._set("1")
+
+    def revert(self, bk):
+        return self._set("0")
 
 _MOUSE, _KB, _ACC = r"Control Panel\Mouse", r"Control Panel\Keyboard", r"Control Panel\Accessibility"
 _MM = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile"
 
 TWEAKS = [
+    AfterburnerTweak("afterburner", "Afterburner-Werte im Overlay",
+                     "GPU-Temperatur, Auslastung, Takt, VRAM, Lüfter, FPS aus MSI Afterburner anzeigen", G_AB),
     RegTweak("mouse_accel", "Mausbeschleunigung aus", "Zeigerbeschleunigung aus: 1:1-Mausbewegung",
              G_INPUT, live=True, entries=[
                  ("HKCU", _MOUSE, "MouseSpeed", SZ, "0", "1"),
@@ -2390,6 +2433,7 @@ class Overlay(RoundedWidget):
         self.lbl_ab.setToolTip(tr("Werte aus MSI Afterburner.\nStarte Afterburner, dann erscheinen hier Temperatur, Auslastung, Takt usw.\n"
                                   "Welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest."))
         self.lbl_ab.setText(self._row(tr("Afterburner:"), "…"))
+        self.lbl_ab.setVisible(show_afterburner())
         lay.addWidget(self.lbl_ab)
 
         # --- Internet-Latenz für ausgewählte Anwendung ---
@@ -2621,6 +2665,12 @@ class Overlay(RoundedWidget):
     def _refresh_ab(self):
         self.ab_tick = (self.ab_tick + 1) % 5          # alle 0,5 s reicht
         if self.ab_tick:
+            return
+        want = show_afterburner()
+        if want == self.lbl_ab.isHidden():
+            self.lbl_ab.setVisible(want)
+            QTimer.singleShot(0, self.adjustSize)
+        if not want:
             return
         try:
             vals = self.ab.read()
