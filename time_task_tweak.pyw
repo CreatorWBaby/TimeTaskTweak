@@ -2020,14 +2020,33 @@ def timer_helper_main():
 
 
 def _our_pid_alive(pid):
+    """V6.7: direkt über Windows statt tasklist (schneller, unabhängig von der Windows-Sprache)."""
     try:
-        r = subprocess.run(["tasklist", "/FI", "PID eq %d" % int(pid), "/FO", "CSV", "/NH"],
-                           capture_output=True, text=True, errors="replace",
-                           creationflags=CREATE_NO_WINDOW)
-        first = r.stdout.strip().split(",")[0].strip('"').lower()
-        return first.startswith(("timetasktweak", "python"))
+        path = _proc_path(int(pid)).lower()
+        name = os.path.basename(path)
+        return bool(path) and name.startswith(("timetasktweak", "python"))
     except Exception:
         return False
+
+
+def restore_timer_helper():
+    """V6.7: War "Timer-Auflösung 0,5 ms" eingeschaltet, der Hintergrundprozess läuft aber nicht mehr
+    (Neustart des PCs, Update, Prozess beendet), wird er beim Start wieder gestartet. Vorher sprang
+    der Schalter dann still auf AUS."""
+    try:
+        with BK_LOCK:
+            bk = load_backup()
+            pid = bk.get("timer_pid")
+            if not pid or _our_pid_alive(pid):
+                return
+            tw = next((t for t in TWEAKS if t.tid == "timer_hidden"), None)
+            if tw is None:
+                return
+            bk.pop("timer_pid", None)
+            tw.apply(bk)
+            save_backup(bk)
+    except Exception:
+        pass
 
 
 class TimerResTweak(Tweak):
@@ -4904,6 +4923,9 @@ class ToggleSwitch(QAbstractButton):
         super().__init__()
         self.setCheckable(True)
         self.setFixedSize(46, 24)
+        # V6.7: kein Tastatur-Fokus per Klick: sonst scrollte die Liste zum angeklickten Schalter und
+        # der nächste Klick traf eine andere Zeile.
+        self.setFocusPolicy(Qt.NoFocus)
         self.setCursor(Qt.PointingHandCursor)
         self._pos = 0.0
         self._anim = QPropertyAnimation(self, b"knob")
@@ -5925,6 +5947,7 @@ class Overlay(RoundedWidget):
     def adjustSize(self):
         scroll = getattr(self, "scroll", None)
         panel = getattr(self, "panel", None)
+        keep = scroll.verticalScrollBar().value() if scroll is not None else None
         if scroll is not None and panel is not None and panel.isVisible():
             geo = self._screen_geo()
             inner = scroll.widget()
@@ -5933,6 +5956,8 @@ class Overlay(RoundedWidget):
             room = geo.height() - rest - 16
             scroll.setFixedHeight(int(max(110, min(want, room, 560))))
         super().adjustSize()
+        if keep is not None:          # Liste nicht unter dem Mauszeiger verrutschen lassen
+            scroll.verticalScrollBar().setValue(keep)
         self._keep_on_screen()
 
     def _keep_on_screen(self):
@@ -7757,6 +7782,8 @@ def main():
             QTimer.singleShot(10000, finish)
         tray.act_diag.triggered.connect(run_diag)
     keep.append(updater)
+
+    threading.Thread(target=restore_timer_helper, daemon=True).start()
 
     def start_updates():
         updater.whats_new_check()
