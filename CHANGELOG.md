@@ -5,11 +5,11 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
 ## V6.3
 [de]
-- Neu: Setting Locker (Tweaks › 🔒 Setting Locker): Grafik-Einstellungen und Tastenbelegung für Fortnite, Counter-Strike 2, VALORANT und Call of Duty: Warzone als Profile speichern und mit einem Klick wechseln. Vor jedem Anwenden wird der aktuelle Stand automatisch gesichert. Installierte Spiele und ihre Einstellungen (Auflösung, FPS-Limit, Grafikstufen, Empfindlichkeit, Tastenbelegung) werden automatisch erkannt und angezeigt.
+- Neu: Setting Locker (Tweaks › 🔒 Setting Locker): Grafik-Einstellungen und Tastenbelegung für Fortnite, Counter-Strike 2, VALORANT und Call of Duty: Warzone als Profile speichern und mit einem Klick wechseln. Vor jedem Anwenden wird der aktuelle Stand automatisch gesichert. Installierte Spiele und ihre Einstellungen (Auflösung, FPS-Limit, Grafikstufen, Empfindlichkeit, Tastenbelegung) werden automatisch erkannt und angezeigt. Fortnite: Maus und Tasten lassen sich per Sperre (Experiment) gegen das Überschreiben aus dem Epic-Konto schützen.
 [en]
-- New: Setting Locker (Tweaks › 🔒 Setting Locker): save graphics settings and keybinds for Fortnite, Counter-Strike 2, VALORANT and Call of Duty: Warzone as profiles and switch with one click. The current state is backed up automatically before every apply. Installed games and their settings (resolution, FPS limit, quality levels, sensitivity, keybinds) are detected and shown automatically.
+- New: Setting Locker (Tweaks › 🔒 Setting Locker): save graphics settings and keybinds for Fortnite, Counter-Strike 2, VALORANT and Call of Duty: Warzone as profiles and switch with one click. The current state is backed up automatically before every apply. Installed games and their settings (resolution, FPS limit, quality levels, sensitivity, keybinds) are detected and shown automatically. Fortnite: mouse and keybinds can be protected from being overwritten by your Epic account with a lock (experiment).
 [ru]
-- Новое: Setting Locker (Твики › 🔒 Setting Locker): сохраняйте настройки графики и раскладку для Fortnite, Counter-Strike 2, VALORANT и Call of Duty: Warzone как профили и переключайтесь одним кликом. Перед каждым применением текущее состояние сохраняется автоматически. Установленные игры и их настройки (разрешение, лимит FPS, качество графики, чувствительность, раскладка) определяются и показываются автоматически.
+- Новое: Setting Locker (Твики › 🔒 Setting Locker): сохраняйте настройки графики и раскладку для Fortnite, Counter-Strike 2, VALORANT и Call of Duty: Warzone как профили и переключайтесь одним кликом. Перед каждым применением текущее состояние сохраняется автоматически. Установленные игры и их настройки (разрешение, лимит FPS, качество графики, чувствительность, раскладка) определяются и показываются автоматически. Fortnite: мышь и клавиши можно защитить от перезаписи из аккаунта Epic блокировкой (эксперимент).
 
 ## V6.2
 [de]
