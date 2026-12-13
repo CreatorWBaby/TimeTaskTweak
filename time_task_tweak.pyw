@@ -483,6 +483,51 @@ TR.update({
     'Grafik-Einstellungen und Tastenbelegung für Fortnite, CS2, VALORANT und Warzone als Profile speichern und wechseln.': ('Save and switch graphics settings and keybinds for Fortnite, CS2, VALORANT and Warzone as profiles.', 'Сохранение и переключение настроек графики и раскладки для Fortnite, CS2, VALORANT и Warzone в виде профилей.'),
 })
 
+TR.update({
+    'unbegrenzt': ('unlimited', 'без ограничения'),
+    'Vollbild': ('Fullscreen', 'Полный экран'),
+    'Fenster-Vollbild': ('Windowed fullscreen', 'Оконный полноэкранный'),
+    'Fenster': ('Windowed', 'Оконный'),
+    'Aus': ('Off', 'Выкл.'),
+    'An': ('On', 'Вкл.'),
+    'Niedrig': ('Low', 'Низкое'),
+    'Mittel': ('Medium', 'Среднее'),
+    'Hoch': ('High', 'Высокое'),
+    'Episch': ('Epic', 'Эпическое'),
+    'Auflösung': ('Resolution', 'Разрешение'),
+    'Anzeigemodus': ('Display mode', 'Режим экрана'),
+    'FPS-Limit': ('FPS limit', 'Лимит FPS'),
+    '3D-Auflösung %': ('3D resolution %', '3D-разрешение %'),
+    'Sichtweite': ('View distance', 'Дальность прорисовки'),
+    'Schatten': ('Shadows', 'Тени'),
+    'Texturen': ('Textures', 'Текстуры'),
+    'Effekte': ('Effects', 'Эффекты'),
+    'Nachbearbeitung': ('Post processing', 'Постобработка'),
+    'Kantenglättung': ('Anti-aliasing', 'Сглаживание'),
+    'Vegetation': ('Foliage', 'Растительность'),
+    'Rendering': ('Rendering', 'Рендеринг'),
+    'Shader-Qualität': ('Shader quality', 'Качество шейдеров'),
+    'Texturfilter': ('Texture filtering', 'Фильтрация текстур'),
+    'Mausempfindlichkeit': ('Mouse sensitivity', 'Чувствительность мыши'),
+    'Zoom-Empfindlichkeit': ('Zoom sensitivity', 'Чувствительность в прицеле'),
+    'Lautstärke': ('Volume', 'Громкость'),
+    'Fadenkreuz-Stil': ('Crosshair style', 'Стиль прицела'),
+    'Fadenkreuz-Farbe': ('Crosshair color', 'Цвет прицела'),
+    'Tastenbelegungen': ('Keybinds', 'Назначения клавиш'),
+    'Grafik': ('Graphics', 'Графика'),
+    'Steuerung': ('Controls', 'Управление'),
+    'Maus & Spiel': ('Mouse & game', 'Мышь и игра'),
+    'Tastenbelegung': ('Keybinds', 'Раскладка'),
+    'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
+    'Dateien': ('Files', 'Файлы'),
+    'Gefundene Einstellungsdateien': ('Settings files found', 'Найдено файлов настроек'),
+    'Fehler': ('Error', 'Ошибка'),
+    'nicht gefunden': ('not found', 'не найдено'),
+    'Im Profil gespeichert:': ('Saved in profile:', 'Сохранено в профиле:'),
+    'Aktuelle Einstellungen (automatisch ausgelesen):': ('Current settings (detected automatically):', 'Текущие настройки (определены автоматически):'),
+    'Aktuelle anzeigen': ('Show current', 'Показать текущие'),
+})
+
 
 def tr(text):
     """Übersetzt einen deutschen Text in die gewählte Sprache (Fallback: Deutsch)."""
@@ -2461,6 +2506,166 @@ def sl_apply(gid, name):
     return n
 
 
+# --- Einstellungen automatisch auslesen (für die Anzeige im Setting Locker) ---
+_UE_QUAL = {"0": "Niedrig", "1": "Mittel", "2": "Hoch", "3": "Episch", "4": "Cinematic"}
+_UE_WIN = {"0": "Vollbild", "1": "Fenster-Vollbild", "2": "Fenster"}
+_ONOFF = {"0": "Aus", "1": "An", "false": "Aus", "true": "An", "False": "Aus", "True": "An"}
+
+
+def _read_text(path):
+    for enc in ("utf-8-sig", "utf-16", "latin-1"):
+        try:
+            with open(path, encoding=enc) as f:
+                s = f.read()
+            if "\x00" not in s:
+                return s
+        except (UnicodeError, OSError):
+            continue
+    return ""
+
+
+def _parse_ini(s):
+    d = {}
+    for line in s.splitlines():
+        if "=" in line and not line.lstrip().startswith((";", "#", "[")):
+            k, v = line.split("=", 1)
+            d[k.strip()] = v.strip()
+    return d
+
+
+def _parse_vcfg(s):
+    return dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', s))
+
+
+def _parse_cst(s):
+    d = {}
+    for m in re.finditer(r'^\s*([A-Za-z][A-Za-z0-9_]*)(?:@\d+)?[^=\n]*=\s*"?([^"\n]*?)"?\s*(?://.*)?$', s, re.M):
+        d[m.group(1)] = m.group(2).strip()
+    return d
+
+
+def _sl_files(gid, base=None):
+    """(Dateiname klein, Pfad) aus den Live-Ordnern oder aus einem gespeicherten Profil."""
+    if base:
+        for dp, _dn, files in os.walk(base):
+            for f in files:
+                yield f.lower(), os.path.join(dp, f)
+    else:
+        for key, root, rel in _sl_iter_files(gid):
+            yield os.path.basename(rel).lower(), os.path.join(root, rel)
+
+
+def _ue_summary(d):
+    out = []
+    if d.get("ResolutionSizeX"):
+        out.append(("Auflösung", "%s × %s" % (d.get("ResolutionSizeX"), d.get("ResolutionSizeY", "?"))))
+    fm = d.get("LastConfirmedFullscreenMode") or d.get("FullscreenMode")
+    if fm:
+        out.append(("Anzeigemodus", tr(_UE_WIN.get(fm, fm))))
+    if d.get("FrameRateLimit"):
+        v = d["FrameRateLimit"].split(".")[0]
+        out.append(("FPS-Limit", tr("unbegrenzt") if v in ("0", "") else v))
+    if d.get("bUseVSync"):
+        out.append(("VSync", tr(_ONOFF.get(d["bUseVSync"], d["bUseVSync"]))))
+    for k, lab in (("sg.ResolutionQuality", "3D-Auflösung %"), ("sg.ViewDistanceQuality", "Sichtweite"),
+                   ("sg.ShadowQuality", "Schatten"), ("sg.TextureQuality", "Texturen"),
+                   ("sg.EffectsQuality", "Effekte"), ("sg.PostProcessQuality", "Nachbearbeitung"),
+                   ("sg.AntiAliasingQuality", "Kantenglättung"), ("sg.FoliageQuality", "Vegetation")):
+        if k in d:
+            v = d[k].split(".")[0]
+            out.append((lab, v if "%" in lab else tr(_UE_QUAL.get(v, v))))
+    if d.get("PreferredRHI"):
+        out.append(("Rendering", d["PreferredRHI"].upper().replace("DX", "DirectX ")))
+    return out
+
+
+def sl_detect(gid, base=None):
+    """Liest die wichtigsten Einstellungen automatisch aus: [(Bereich, [(Name, Wert), …])]."""
+    groups = []
+    files = list(_sl_files(gid, base))
+    if gid in ("fortnite", "valorant"):
+        d = {}
+        for name, path in files:
+            if name == "gameusersettings.ini":
+                d.update(_parse_ini(_read_text(path)))
+        g = _ue_summary(d)
+        if g:
+            groups.append(("Grafik", g))
+        if gid == "valorant":
+            ctrl = []
+            n_binds = 0
+            for name, path in files:
+                if name == "riotusersettings.ini":
+                    s = _read_text(path)
+                    m = re.search(r"MouseSensitivity\w*=([\d.]+)", s)
+                    if m:
+                        ctrl.append(("Mausempfindlichkeit", m.group(1)))
+                    n_binds += len(re.findall(r"(?:ActionMappings|AxisMappings|Bind)", s))
+            if n_binds:
+                ctrl.append(("Tastenbelegungen", str(n_binds)))
+            if ctrl:
+                groups.append(("Steuerung", ctrl))
+        else:
+            n_binds = sum(len(re.findall(r"(?:ActionMappings|AxisMappings)", _read_text(p)))
+                          for n, p in files if n == "input.ini")
+            if n_binds:
+                groups.append(("Steuerung", [("Tastenbelegungen", str(n_binds))]))
+    elif gid == "cs2":
+        video, conv, keys = {}, {}, {}
+        for name, path in files:
+            if name == "cs2_video.txt":
+                video.update(_parse_vcfg(_read_text(path)))
+            elif name.startswith("cs2_user_convars") or name.startswith("cs2_machine_convars"):
+                conv.update(_parse_vcfg(_read_text(path)))
+            elif name.startswith("cs2_user_keys"):
+                s = _read_text(path)
+                m = re.search(r'"bindings"\s*\{(.*?)\}', s, re.S)
+                keys.update(_parse_vcfg(m.group(1) if m else s))
+        g = []
+        if video.get("setting.defaultres"):
+            g.append(("Auflösung", "%s × %s" % (video["setting.defaultres"], video.get("setting.defaultresheight", "?"))))
+        for k, lab in (("setting.fullscreen", "Vollbild"), ("setting.mat_vsync", "VSync"),
+                       ("setting.msaa_samples", "MSAA"), ("setting.shaderquality", "Shader-Qualität"),
+                       ("setting.r_low_latency", "NVIDIA Reflex"), ("setting.r_texturefilteringquality", "Texturfilter")):
+            if k in video:
+                v = video[k]
+                g.append((lab, tr(_ONOFF.get(v, v)) if lab in ("Vollbild", "VSync") else v))
+        if "fps_max" in conv:
+            g.append(("FPS-Limit", tr("unbegrenzt") if conv["fps_max"] in ("0", "0.0") else conv["fps_max"]))
+        if g:
+            groups.append(("Grafik", g))
+        c = []
+        for k, lab in (("sensitivity", "Mausempfindlichkeit"), ("zoom_sensitivity_ratio", "Zoom-Empfindlichkeit"),
+                       ("volume", "Lautstärke"), ("cl_crosshairstyle", "Fadenkreuz-Stil"), ("cl_crosshaircolor", "Fadenkreuz-Farbe")):
+            if k in conv:
+                c.append((lab, conv[k]))
+        if c:
+            groups.append(("Maus & Spiel", c))
+        if keys:
+            groups.append(("Tastenbelegung", sorted(((k.upper(), v) for k, v in keys.items()), key=lambda x: x[1])[:40]))
+    elif gid == "warzone":
+        d = {}
+        for name, path in files:
+            if name.endswith(".cst") or name.startswith("options") or name.startswith("config"):
+                d.update(_parse_cst(_read_text(path)))
+        pat = re.compile(r"(Resolution|DisplayMode|FullScreen|Refresh|FrameRate|Fps|VSync|Texture|Shadow|"
+                         r"Upscal|AntiAlias|Reflex|Fov|FOV|Sensitivity|DLSS|FSR|Render)", re.I)
+        g = [(k, v) for k, v in d.items() if pat.search(k) and v and len(v) < 40][:30]
+        if g:
+            groups.append(("Grafik & Steuerung", g))
+        nb = sum(1 for k in d if re.search(r"bind|key", k, re.I))
+        if nb:
+            groups.append(("Steuerung", [("Tastenbelegungen", str(nb))]))
+    n = len(files)
+    groups.append(("Dateien", [("Gefundene Einstellungsdateien", str(n))]))
+    return groups
+
+
+def sl_installed():
+    """Alle Spiele, deren Einstellungen auf diesem PC automatisch gefunden wurden."""
+    return [gid for gid in SL_GAMES if sl_found(gid)]
+
+
 def sl_delete(gid, name):
     shutil.rmtree(os.path.join(SL_DIR, gid, name), ignore_errors=True)
 
@@ -3242,7 +3447,7 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             border-radius: 6px; font: 12px 'Segoe UI'; padding: 5px; }
 """)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-        self.setMinimumSize(480, 480)
+        self.setMinimumSize(760, 520)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(8)
@@ -3258,8 +3463,12 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         r.addWidget(QLabel(tr("Spiel:")))
         self.cmb_game = QComboBox()
         self.cmb_game.setStyleSheet(COMBO_CSS)
+        found = sl_installed()
         for gid, g in SL_GAMES.items():
-            self.cmb_game.addItem(g["name"], gid)
+            mark = "  ✓" if gid in found else "  –  " + tr("nicht gefunden")
+            self.cmb_game.addItem(g["name"] + mark, gid)
+        if found:
+            self.cmb_game.setCurrentIndex(list(SL_GAMES).index(found[0]))
         self.cmb_game.currentIndexChanged.connect(self._reload)
         r.addWidget(self.cmb_game, 1)
         lay.addLayout(r)
@@ -3269,10 +3478,28 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         self.lbl_state.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
         lay.addWidget(self.lbl_state)
 
-        lay.addWidget(QLabel(tr("Profile:")))
+        mid = QHBoxLayout()
+        lcol = QVBoxLayout()
+        lcol.addWidget(QLabel(tr("Profile:")))
         self.lst = QListWidget()
         self.lst.itemDoubleClicked.connect(lambda _i: self._apply())
-        lay.addWidget(self.lst, 1)
+        self.lst.currentItemChanged.connect(lambda *_a: self._show_details())
+        lcol.addWidget(self.lst, 1)
+        mid.addLayout(lcol, 2)
+        rcol = QVBoxLayout()
+        drow = QHBoxLayout()
+        self.lbl_det = QLabel()
+        drow.addWidget(self.lbl_det, 1)
+        b_cur = QPushButton(tr("Aktuelle anzeigen"))
+        b_cur.clicked.connect(lambda: (self.lst.setCurrentItem(None), self._show_details()))
+        drow.addWidget(b_cur)
+        rcol.addLayout(drow)
+        self.txt_det = QPlainTextEdit()
+        self.txt_det.setReadOnly(True)
+        self.txt_det.setStyleSheet("font: 12px 'Consolas';")
+        rcol.addWidget(self.txt_det, 1)
+        mid.addLayout(rcol, 3)
+        lay.addLayout(mid, 1)
 
         brow = QHBoxLayout()
         self.btn_apply = QPushButton(tr("Anwenden"))
@@ -3331,6 +3558,29 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             it.setData(Qt.UserRole, n)
             self.lst.addItem(it)
         self.lbl_msg.clear()
+        self._show_details()
+
+    def _show_details(self):
+        """Rechts: automatisch ausgelesene Werte – aktuell im Spiel oder im ausgewählten Profil."""
+        gid = self._gid()
+        name = self._selected()
+        if name:
+            base = os.path.join(SL_DIR, gid, name)
+            self.lbl_det.setText(tr("Im Profil gespeichert:"))
+        else:
+            base = None
+            self.lbl_det.setText(tr("Aktuelle Einstellungen (automatisch ausgelesen):"))
+        try:
+            groups = sl_detect(gid, base)
+        except Exception as e:
+            groups = [("Fehler", [("", str(e))])]
+        lines = []
+        for title, items in groups:
+            lines.append("■ " + tr(title))
+            for k, v in items:
+                lines.append("   %-24s %s" % (tr(k), v))
+            lines.append("")
+        self.txt_det.setPlainText("\n".join(lines).strip())
 
     def _selected(self):
         it = self.lst.currentItem()
