@@ -29,6 +29,8 @@ import statistics
 import winreg
 import hashlib
 import urllib.request
+import urllib.error
+import urllib.parse
 import ctypes.wintypes as wt
 from collections import deque, Counter
 import bisect
@@ -405,6 +407,13 @@ TR.update({
     "Später": ("Later", "Позже"),
     "Lade … %d %%": ("Downloading … %d %%", "Загрузка … %d %%"),
     "Du hast die neueste Version (V%s).": ("You have the latest version (V%s).", "У вас последняя версия (V%s)."),
+    "GitHub hat zu viele Anfragen von deiner Internetverbindung gezählt. Bitte später noch einmal versuchen.": ("GitHub counted too many requests from your internet connection. Please try again later.", "GitHub зафиксировал слишком много запросов с вашего подключения. Попробуйте позже."),
+    "Sichere Verbindung zu GitHub nicht möglich (Zertifikat). Uhrzeit/Datum des PCs prüfen oder Antivirus-Webschutz kurz deaktivieren.": ("Secure connection to GitHub failed (certificate). Check the PC's date/time or briefly disable your antivirus web protection.", "Не удалось установить защищённое соединение с GitHub (сертификат). Проверьте дату/время ПК или временно отключите веб-защиту антивируса."),
+    "Der Virenschutz hat den Installer blockiert.": ("Your antivirus blocked the installer.", "Антивирус заблокировал установщик."),
+    "GitHub nicht erreichbar (kein Internet, Proxy oder Firewall).": ("GitHub unreachable (no internet, proxy or firewall).", "GitHub недоступен (нет интернета, прокси или брандмауэр)."),
+    "unvollständiger Download": ("incomplete download", "загрузка не завершена"),
+    "Prüfsumme stimmt nicht": ("checksum mismatch", "контрольная сумма не совпадает"),
+    "Lade …": ("Downloading …", "Загрузка …"),
     "Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar).": ("Update check failed (no internet or GitHub unreachable).", "Не удалось проверить обновления (нет интернета или GitHub недоступен)."),
     "Update fehlgeschlagen: %s": ("Update failed: %s", "Не удалось обновить: %s"),
     "Neu in Version V%s": ("What's new in V%s", "Что нового в V%s"),
@@ -1602,14 +1611,41 @@ def save_backup(bk):
         json.dump(bk, f, indent=1)
 
 
+# V6.7: Konsolenprogramme schreiben in der OEM-Codepage (z. B. cp850/cp866). Vorher wurde mit der
+# ANSI-Codepage gelesen: Umlaute/kyrillische Plan-Namen und Werte kamen verstümmelt an.
+_CON_ENC = "oem" if os.name == "nt" else "utf-8"
+
+
+class _FailedRun:
+    returncode, stdout, stderr = 1, "", ""
+
+
+def _run_con(cmd, timeout=30):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, encoding=_CON_ENC, errors="replace",
+                              timeout=timeout, creationflags=CREATE_NO_WINDOW)
+    except Exception:          # hängt/fehlt (z. B. bcdedit ohne Rechte, beschädigtes System)
+        return _FailedRun()
+
+
 def _pc(*args):
-    return subprocess.run(["powercfg", *args], capture_output=True, text=True,
-                          errors="replace", creationflags=CREATE_NO_WINDOW)
+    return _run_con(["powercfg", *args])
 
 
 def _bcd(*args):
-    return subprocess.run(["bcdedit", *args], capture_output=True, text=True,
-                          errors="replace", creationflags=CREATE_NO_WINDOW)
+    return _run_con(["bcdedit", *args])
+
+
+# bcdedit übersetzt Ja/Nein je nach Windows-Sprache -> alles außer "nein" in irgendeiner Sprache zählt als an
+_BCD_NO = {"no", "false", "nein", "нет", "non", "nee", "nej", "ei", "nem", "ne", "não", "nao", "nie", "hayır",
+           "hayir", "όχι", "ні", "nu", "いいえ", "아니요", "否", "0", "off"}
+
+
+def _bcd_flag(text, name):
+    m = re.search(r"^\s*%s\s+(\S+)" % re.escape(name), text, re.I | re.M)
+    if not m:
+        return None
+    return m.group(1).strip().lower() not in _BCD_NO
 
 
 def active_scheme():
@@ -1760,8 +1796,9 @@ _FAST_PLAN_RE = re.compile(r"\((?:[^)]*(?:ultimat|höchstleistung|hochleistung|h
                            r"максимальн|высокая производительность))[^)]*\)", re.I)
 
 
-def fast_plan_active():
-    out = _pc("/getactivescheme").stdout
+def fast_plan_active(out=None):
+    if out is None:
+        out = _pc("/getactivescheme").stdout
     m = GUID_RE.search(out)
     g = m.group(0).lower() if m else None
     return g in (HIGH_PERF, ULTIMATE_PERF) or bool(_FAST_PLAN_RE.search(out))
@@ -1769,7 +1806,10 @@ def fast_plan_active():
 
 class PowerPlanTweak(Tweak):
     def is_on(self, bk):
-        return active_scheme() == bk.get("power_new") or fast_plan_active()
+        out = _pc("/getactivescheme").stdout          # einmal fragen statt zweimal
+        m = GUID_RE.search(out)
+        cur = m.group(0).lower() if m else None
+        return (cur is not None and cur == bk.get("power_new")) or fast_plan_active(out)
 
     def apply(self, bk):
         cur = active_scheme()
@@ -1823,13 +1863,12 @@ class BcdDynTickTweak(Tweak):
     def is_on(self, bk):
         if not is_admin():
             return None
-        m = re.search(r"disabledynamictick\s+(\w+)", _bcd("/enum", "{current}").stdout, re.I)
-        return bool(m and m.group(1).lower() in ("yes", "true", "ja"))
+        return bool(_bcd_flag(_bcd("/enum", "{current}").stdout, "disabledynamictick"))
 
     def apply(self, bk):
         if "bcd_dyntick" not in bk:
-            m = re.search(r"disabledynamictick\s+(\w+)", _bcd("/enum", "{current}").stdout, re.I)
-            bk["bcd_dyntick"] = m.group(1).lower() if m else ""
+            f = _bcd_flag(_bcd("/enum", "{current}").stdout, "disabledynamictick")
+            bk["bcd_dyntick"] = "" if f is None else ("yes" if f else "no")
         r = _bcd("/set", "disabledynamictick", "yes")
         return r.returncode == 0, ("" if r.returncode == 0 else tr("bcdedit fehlgeschlagen"))
 
@@ -2491,12 +2530,61 @@ def _ver_tuple(v):
     return tuple(int(x) for x in nums[:3]) or (0,)
 
 
+def _curl_exe():
+    p = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    return p if os.path.isfile(p) else None
+
+
+def _is_tls_error(e):
+    t = (repr(e) + " " + repr(getattr(e, "reason", ""))).lower()
+    return "ssl" in t or "certificate" in t or "tls" in t
+
+
+def _http_get(url, timeout=10, accept=None):
+    """Lädt eine URL. V6.7: Schlägt die Verbindung wegen des Zertifikats fehl (auf manchen PCs fehlen
+    Windows noch Stammzertifikate, die nur der Windows-eigene Download automatisch nachlädt) oder wegen
+    Proxy/Firewall, wird es mit dem in Windows eingebauten curl.exe erneut versucht."""
+    headers = {"User-Agent": "TimeTaskTweak/" + APP_VERSION}
+    if accept:
+        headers["Accept"] = accept
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+            return r.read()
+    except urllib.error.HTTPError:
+        raise
+    except Exception as e:
+        curl = _curl_exe()
+        if not curl:
+            raise
+        cmd = [curl, "-sSfL", "--max-time", str(int(timeout) + 5), "-A", headers["User-Agent"]]
+        if accept:
+            cmd += ["-H", "Accept: " + accept]
+        try:
+            r = subprocess.run(cmd + [url], capture_output=True, timeout=timeout + 10,
+                               creationflags=CREATE_NO_WINDOW)
+        except Exception:
+            raise e
+        if r.returncode != 0 or not r.stdout:
+            raise e
+        return r.stdout
+
+
 def _http_json(url, timeout=10):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "TimeTaskTweak/" + APP_VERSION,
-        "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+    return json.loads(_http_get(url, timeout, "application/vnd.github+json").decode("utf-8"))
+
+
+def update_error_text(e):
+    """Verständliche Fehlermeldung für den Updater."""
+    code = getattr(e, "code", None)
+    if code in (403, 429):
+        return tr("GitHub hat zu viele Anfragen von deiner Internetverbindung gezählt. Bitte später noch einmal versuchen.")
+    if _is_tls_error(e):
+        return tr("Sichere Verbindung zu GitHub nicht möglich (Zertifikat). Uhrzeit/Datum des PCs prüfen oder Antivirus-Webschutz kurz deaktivieren.")
+    if isinstance(e, OSError) and getattr(e, "winerror", None) == 225:
+        return tr("Der Virenschutz hat den Installer blockiert.")
+    if isinstance(e, (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError)):
+        return tr("GitHub nicht erreichbar (kein Internet, Proxy oder Firewall).")
+    return str(e) or e.__class__.__name__
 
 
 def _release_info(d):
@@ -2512,7 +2600,36 @@ def _release_info(d):
 
 
 def fetch_latest_release():
-    return _release_info(_http_json("https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO))
+    try:
+        return _release_info(_http_json("https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO))
+    except Exception as e:
+        # V6.7: GitHub-API gesperrt/limitiert (z. B. 60 Anfragen pro Stunde je Internetanschluss,
+        # Schul-/Firmennetz) -> neueste Version über die normale Release-Seite ermitteln.
+        try:
+            return _release_from_web()
+        except Exception:
+            raise e
+
+
+def _release_from_web():
+    url = "https://github.com/%s/releases/latest" % GITHUB_REPO
+    req = urllib.request.Request(url, headers={"User-Agent": "TimeTaskTweak/" + APP_VERSION}, method="HEAD")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        final = r.geturl()
+    m = re.search(r"/releases/tag/([^/?#]+)", final)
+    if not m:
+        raise OSError("keine Version gefunden")
+    tag = urllib.parse.unquote(m.group(1))
+    body = ""
+    try:                                    # Patch Notes aus dem CHANGELOG des Releases
+        txt = _http_get("https://raw.githubusercontent.com/%s/%s/CHANGELOG.md" % (GITHUB_REPO, tag)).decode("utf-8")
+        mm = re.search(r"(?ms)^## V%s[^\r\n]*\r?\n(.*?)(?=^## V|\Z)" % re.escape(tag.lstrip("vV")), txt)
+        body = mm.group(1).strip() if mm else ""
+    except Exception:
+        pass
+    return {"tag": tag, "version": tag.lstrip("vV"), "body": body,
+            "url": "https://github.com/%s/releases/download/%s/%s" % (GITHUB_REPO, tag, INSTALLER_ASSET),
+            "size": None, "sha256": ""}
 
 
 def fetch_release_by_tag(tag):
@@ -2541,10 +2658,43 @@ def download_installer(info, dest, progress_cb):
     url = info["url"]
     if not url or not url.lower().startswith("https://"):
         raise OSError("kein Download")
+    try:
+        _download_urllib(info, url, dest, progress_cb)
+    except urllib.error.HTTPError:
+        raise
+    except Exception as e:
+        # V6.7: Zertifikat/Proxy-Probleme -> mit dem Windows-eigenen curl.exe erneut versuchen
+        curl = _curl_exe()
+        if not curl:
+            raise
+        progress_cb(-1)
+        try:
+            r = subprocess.run([curl, "-sSfL", "--retry", "2", "--max-time", "900",
+                                "-A", "TimeTaskTweak/" + APP_VERSION, "-o", dest, url],
+                               capture_output=True, timeout=960, creationflags=CREATE_NO_WINDOW)
+        except Exception:
+            raise e
+        if r.returncode != 0 or not os.path.isfile(dest):
+            raise e
+        _check_download(info, dest)
+
+
+def _check_download(info, dest):
+    h = hashlib.sha256()
+    with open(dest, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    if info.get("size") and os.path.getsize(dest) != info["size"]:
+        raise OSError(tr("unvollständiger Download"))
+    if info.get("sha256") and h.hexdigest().lower() != info["sha256"].lower():
+        raise OSError(tr("Prüfsumme stimmt nicht"))
+
+
+def _download_urllib(info, url, dest, progress_cb):
     req = urllib.request.Request(url, headers={"User-Agent": "TimeTaskTweak/" + APP_VERSION})
     h = hashlib.sha256()
     done = 0
-    with urllib.request.urlopen(req, timeout=20) as r, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=30) as r, open(dest, "wb") as f:
         total = int(r.headers.get("Content-Length") or info.get("size") or 0)
         while True:
             chunk = r.read(256 * 1024)
@@ -2556,9 +2706,9 @@ def download_installer(info, dest, progress_cb):
             if total:
                 progress_cb(int(done * 100 / total))
     if info.get("size") and done != info["size"]:
-        raise OSError("unvollständiger Download")
+        raise OSError(tr("unvollständiger Download"))
     if info.get("sha256") and h.hexdigest().lower() != info["sha256"].lower():
-        raise OSError("Prüfsumme stimmt nicht")
+        raise OSError(tr("Prüfsumme stimmt nicht"))
 
 
 def _reg_get(name):
@@ -3440,8 +3590,27 @@ def gb_save_list(items):
     _ttt_set("GB_List", "|".join(x.strip() for x in items if x.strip()))
 
 
+_PROCLIST = [0.0, None]
+_PROCLIST_LOCK = threading.Lock()
+
+
 def list_processes():
-    """[(name, pid)] aller laufenden Prozesse (ohne Fenster)."""
+    """[(name, pid)] aller laufenden Prozesse.
+    V6.7: direkt über die Windows-Prozessliste (Toolhelp) statt alle paar Sekunden "tasklist" zu starten.
+    tasklist kostete auf langsameren PCs spürbar CPU (und Virenscanner prüfen jeden Start mit).
+    Mehrere Aufrufe innerhalb 1 s (Spielerkennung, Game Boost) teilen sich ein Ergebnis."""
+    with _PROCLIST_LOCK:
+        now = time.monotonic()
+        if _PROCLIST[1] is not None and now - _PROCLIST[0] < 1.0:
+            return list(_PROCLIST[1])
+        res = [(name, pid) for pid, (_par, name) in _snapshot_processes().items() if pid]
+        if not res:
+            res = _list_processes_tasklist()
+        _PROCLIST[0], _PROCLIST[1] = now, res
+        return list(res)
+
+
+def _list_processes_tasklist():
     try:
         out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True,
                              timeout=10, creationflags=CREATE_NO_WINDOW).stdout
@@ -3504,6 +3673,10 @@ class GameBoost:
             self.game = None
 
     def tick(self):
+        if not gb_enabled():
+            if self.changed or self.game:
+                self.restore()
+            return
         procs = list_processes()
         games = game_exes()
         running_game = next((n for n, p in procs if n.lower() in games and not is_no_game_app(n, p)), None)
@@ -3665,6 +3838,13 @@ def _parent_map():
     now = time.time()
     if now - _PARENTS[0] < 5 and _PARENTS[1]:
         return _PARENTS[1]
+    res = _snapshot_processes()
+    _PARENTS[0], _PARENTS[1] = now, res
+    return res
+
+
+def _snapshot_processes():
+    """{pid: (eltern-pid, exe-Name)} direkt aus der Windows-Prozessliste (leer bei Fehler)."""
     res = {}
     try:
         k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -3686,7 +3866,6 @@ def _parent_map():
                 k.CloseHandle(snap)
     except Exception:
         pass
-    _PARENTS[0], _PARENTS[1] = now, res
     return res
 
 
@@ -3957,6 +4136,50 @@ def temp_limits():
     return {"on": _ttt_get("TempWarn", "1") == "1", "gpu": num("TempGpu", 85), "cpu": num("TempCpu", 90)}
 
 
+class _Nvml:
+    """GPU-Temperatur über die NVIDIA-Treiberbibliothek (nvml.dll) direkt im Prozess.
+    V6.7: ersetzt den Start von nvidia-smi alle 3 s, der auf manchen PCs CPU kostete und
+    in Spielen kurze Ruckler verursachen konnte."""
+
+    def __init__(self):
+        self.lib = None
+        self.handles = []
+        paths = [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "nvml.dll"),
+                 os.path.join(os.environ.get("ProgramW6432", r"C:\Program Files"),
+                              "NVIDIA Corporation", "NVSMI", "nvml.dll")]
+        for pth in paths:
+            if not os.path.isfile(pth):
+                continue
+            try:
+                lib = ctypes.CDLL(pth)
+                if lib.nvmlInit_v2() != 0:
+                    continue
+                n = ctypes.c_uint(0)
+                lib.nvmlDeviceGetCount_v2(ctypes.byref(n))
+                for i in range(n.value):
+                    h = ctypes.c_void_p()
+                    if lib.nvmlDeviceGetHandleByIndex_v2(i, ctypes.byref(h)) == 0:
+                        self.handles.append(h)
+                if self.handles:
+                    self.lib = lib
+                    return
+            except Exception:
+                continue
+
+    def temp(self):
+        if not self.lib:
+            return None
+        vals = []
+        for h in self.handles:
+            t = ctypes.c_uint(0)
+            try:
+                if self.lib.nvmlDeviceGetTemperature(h, 0, ctypes.byref(t)) == 0:   # NVML_TEMPERATURE_GPU
+                    vals.append(float(t.value))
+            except Exception:
+                pass
+        return max(vals) if vals else None
+
+
 def _nvsmi_temp():
     exe = shutil.which("nvidia-smi") or r"C:\Windows\System32\nvidia-smi.exe"
     if not os.path.exists(exe):
@@ -3990,6 +4213,8 @@ class TempMonitor:
         except Exception:
             ab = None
         nv_ok = True
+        nvml = None
+        last_smi = 0.0
         while True:
             gpu = cpu = None
             src = ""
@@ -4015,11 +4240,24 @@ class TempMonitor:
                     cpu = max(cores) if cores else None
                 src = "Afterburner"
             if gpu is None and nv_ok:
-                gpu = _nvsmi_temp()
-                if gpu is None:
-                    nv_ok = False        # kein NVIDIA -> nicht weiter probieren
+                if nvml is None:
+                    try:
+                        nvml = _Nvml()
+                    except Exception:
+                        nvml = False
+                gpu = nvml.temp() if nvml else None
+                if gpu is not None:
+                    src = src or "NVIDIA"
+                elif time.monotonic() - last_smi >= 15:     # Notlösung: nvidia-smi höchstens alle 15 s
+                    last_smi = time.monotonic()
+                    gpu = _nvsmi_temp()
+                    if gpu is None and not nvml:
+                        nv_ok = False    # kein NVIDIA -> nicht weiter probieren
+                    elif gpu is not None:
+                        src = src or "nvidia-smi"
+                        self._smi_gpu = gpu
                 else:
-                    src = src or "nvidia-smi"
+                    gpu = getattr(self, "_smi_gpu", None)
             self.gpu, self.cpu, self.source = gpu, cpu, src
             if self._stop.wait(3):
                 break
@@ -4597,6 +4835,13 @@ def _mix(c1, c2, f):
                   int(c1.blue() + (c2.blue() - c1.blue()) * f))
 
 
+def _set_text(lbl, txt):
+    """V6.7: Text nur setzen, wenn er sich ändert (10x pro Sekunde neu gesetzte Rich-Text-Labels
+    kosteten auf schwächeren PCs merklich CPU und ließen das Fenster ruckeln)."""
+    if lbl.text() != txt:
+        lbl.setText(txt)
+
+
 class ToggleSwitch(QAbstractButton):
     """Schalter: rot = aus, grün = an."""
 
@@ -4985,8 +5230,9 @@ class Overlay(RoundedWidget):
         self.scroll.setFixedHeight(max(150, min(300, avail_h - 560)))
         self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }"
                                   "QWidget#inner { background: transparent; }"
-                                  "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
-                                  "QScrollBar::handle:vertical { background: rgba(255,255,255,0.25);"
+                                  "QScrollBar:vertical { background: rgba(255,255,255,0.06); width: 12px; margin: 0;"
+                                  " border-radius: 6px; }"
+                                  "QScrollBar::handle:vertical { background: rgba(255,255,255,0.40);"
                                   " border-radius: 4px; min-height: 24px; }"
                                   "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
                                   "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
@@ -5135,26 +5381,26 @@ class Overlay(RoundedWidget):
         m = self.monitor.mouse_stat()
         k = self.monitor.key_stat()
         if self.monitor.error:
-            self.lbl_mouse.setText(self._row(tr("Maus:"), tr("Fehler"), self.monitor.error))
+            _set_text(self.lbl_mouse, self._row(tr("Maus:"), tr("Fehler"), self.monitor.error))
         elif m:
             info = " · ".join(x for x in (m[4], m[5]) if x) or tr("unbekannt")
             more = (" · " + tr("%d Geräte aktiv") % m[6]) if m[6] > 1 else ""
-            self.lbl_mouse.setText(
+            _set_text(self.lbl_mouse, 
                 self._row(tr("Maus:"), "%.2f ms" % m[0],
                           "(%.0f Hz)%s" % (m[1], "" if m[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
                 (tr("Sensor: %s") % info + more))
         else:
-            self.lbl_mouse.setText(self._row(tr("Maus:"), tr("bewege die Maus …")))
+            _set_text(self.lbl_mouse, self._row(tr("Maus:"), tr("bewege die Maus …")))
         if k:
-            self.lbl_key.setText(
+            _set_text(self.lbl_key, 
                 self._row(tr("Tastatur:"), "%.1f ms" % k[0],
                           "(%.0f Hz)%s" % (k[1], "" if k[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
                 (tr("Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms") %
                  (k[4] or tr("unbekannt"), k[0] / 2.0, k[0])))
         else:
-            self.lbl_key.setText(self._row(tr("Tastatur:"), tr("halte 2 Tasten zugleich …")))
+            _set_text(self.lbl_key, self._row(tr("Tastatur:"), tr("halte 2 Tasten zugleich …")))
         if self.gpu_busy:
             val, extra = tr("misst …"), ""
         elif self.gpu and self.gpu.get("ok"):
@@ -5164,7 +5410,7 @@ class Overlay(RoundedWidget):
             extra = tr("(%.0f FPS · Display)") % (1000.0 / self.gpu["fallback_ms"])
         else:
             val, extra = "–", ""
-        self.lbl_gpu.setText(self._row("GPU:", val, extra) +
+        _set_text(self.lbl_gpu, self._row("GPU:", val, extra) +
                              "<br><span style='color:#6b7385; font-size:11px'>%s</span>" % self.gpu_name)
         self.live["mouse"] = m if (m and not self.monitor.error) else None
         self.live["key"] = k
@@ -5612,6 +5858,37 @@ class Overlay(RoundedWidget):
     def open_ab_settings(self):
         AfterburnerDialog(self).exec()
         self.refresh_states()
+
+    # V6.7: Fenstergröße an den Bildschirm anpassen. Vorher hatte die Tweak-Liste eine feste Höhe nach
+    # einer Schätzung für den Hauptbildschirm; bei Skalierung 125-150 %, kleinen Bildschirmen oder dem
+    # Fenster auf einem zweiten Monitor ragte das Fenster unten aus dem Bild und die Liste ließ sich nicht
+    # (bis zum Ende) scrollen.
+    def _screen_geo(self):
+        sc = QGuiApplication.screenAt(self.geometry().center()) or self.screen() or QGuiApplication.primaryScreen()
+        return sc.availableGeometry()
+
+    def adjustSize(self):
+        scroll = getattr(self, "scroll", None)
+        panel = getattr(self, "panel", None)
+        if scroll is not None and panel is not None and panel.isVisible():
+            geo = self._screen_geo()
+            inner = scroll.widget()
+            want = inner.sizeHint().height() if inner is not None else 300
+            rest = max(0, self.sizeHint().height() - scroll.height())
+            room = geo.height() - rest - 16
+            scroll.setFixedHeight(int(max(110, min(want, room, 560))))
+        super().adjustSize()
+        self._keep_on_screen()
+
+    def _keep_on_screen(self):
+        if not self.isVisible():
+            return
+        geo = self._screen_geo()
+        r = self.frameGeometry()
+        x = min(max(r.left(), geo.left()), max(geo.left(), geo.right() - r.width() + 1))
+        y = min(max(r.top(), geo.top()), max(geo.top(), geo.bottom() - r.height() + 1))
+        if (x, y) != (r.left(), r.top()):
+            self.move(x, y)
 
     def toggle_panel(self):
         show = not self.panel.isVisible()
@@ -7124,10 +7401,20 @@ class Updater(QObject):
         self.timer.timeout.connect(lambda: self.check(False))
         self.timer.start(6 * 3600 * 1000)
 
-    def _msg(self, text):
+    def _msg(self, text, box=False):
+        """V6.7: Bei manueller Suche und bei Fehlern zusätzlich ein Fenster. Vorher kam nur eine
+        Windows-Benachrichtigung; ist die abgeschaltet (Benachrichtigungen/Fokus-Assistent/
+        Nicht stören) oder gibt es kein Tray-Symbol, sah man gar nichts."""
         tray = self.tray_getter()
         if tray is not None:
             tray.showMessage("TimeTaskTweak", text, QSystemTrayIcon.Information, 5000)
+        if box or tray is None:
+            mb = QMessageBox()
+            mb.setWindowTitle("TimeTaskTweak")
+            mb.setIcon(QMessageBox.Information)
+            mb.setText(text)
+            mb.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            mb.exec()
 
     # --- Prüfen ---
     def check(self, manual=False):
@@ -7141,19 +7428,22 @@ class Updater(QObject):
         try:
             info = fetch_latest_release()
             self.b.latest.emit(info, manual)
-        except Exception:
+        except Exception as e:
+            self._last_err = update_error_text(e)
             self.b.check_failed.emit(manual)
 
     def _on_check_failed(self, manual):
         if manual:
-            self._msg(tr("Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar)."))
+            err = getattr(self, "_last_err", "")
+            self._msg(tr("Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar).") +
+                      ("\n\n" + err if err else ""), box=True)
 
     def _on_latest(self, info, manual):
         remote, local = _ver_tuple(info["version"]), _ver_tuple(APP_VERSION)
         # Eine Beta (z. B. 6.4 beta) bekommt das offizielle Release derselben Nummer (6.4) als Update angeboten
         if remote < local or (remote == local and not APP_BETA):
             if manual:
-                self._msg(tr("Du hast die neueste Version (V%s).") % VERSION_LABEL)
+                self._msg(tr("Du hast die neueste Version (V%s).") % VERSION_LABEL, box=True)
             return
         if not UPDATER_ENABLED:
             self._msg(tr("Update verfügbar: V%s") % info["version"])
@@ -7181,36 +7471,61 @@ class Updater(QObject):
         d.btn_update.setEnabled(False)
         d.btn_update.setText(tr("Lade … %d %%") % 0)
         d.show()
-        dest = os.path.join(tempfile.gettempdir(), "TimeTaskTweak_Installer_v%s.exe" % info["version"])
+        # V6.7: eigener Ordner + eindeutiger Name (eine alte, noch gesperrte Datei blockiert nicht mehr)
+        folder = os.path.join(tempfile.gettempdir(), "TimeTaskTweak_Update")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            for old in os.listdir(folder):
+                try:
+                    os.remove(os.path.join(folder, old))
+                except OSError:
+                    pass
+        except OSError:
+            folder = tempfile.gettempdir()
+        dest = os.path.join(folder, "TimeTaskTweak_Installer_v%s_%d.exe" % (info["version"], int(time.time())))
 
         def work():
             try:
                 download_installer(info, dest, lambda p: self.b.progress.emit(p))
                 self.b.installer_ready.emit(dest)
             except Exception as e:
-                self.b.failed.emit(str(e))
+                try:
+                    os.remove(dest)
+                except OSError:
+                    pass
+                self.b.failed.emit(update_error_text(e))
         threading.Thread(target=work, daemon=True).start()
 
     def _on_progress(self, pct):
         d = getattr(self, "_progress_dlg", None)
         if d is not None and d.btn_update is not None:
-            d.btn_update.setText(tr("Lade … %d %%") % pct)
+            d.btn_update.setText(tr("Lade …") if pct < 0 else tr("Lade … %d %%") % pct)
 
     def _on_failed(self, err):
         self.busy = False
         d = getattr(self, "_progress_dlg", None)
         if d is not None:
             d.close()
-        self._msg(tr("Update fehlgeschlagen: %s") % err)
+        self._msg(tr("Update fehlgeschlagen: %s") % err, box=True)
 
     def _run_installer(self, path):
         lang = {"de": "german", "en": "english", "ru": "russian"}[LANG]
+        args = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1", "/LANG=" + lang]
         try:
-            subprocess.Popen([path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS",
-                              "/RELAUNCH=1", "/LANG=" + lang],
-                             close_fds=True, creationflags=0x00000008 | 0x00000200)
+            subprocess.Popen([path] + args, close_fds=True, creationflags=0x00000008 | 0x00000200)
+        except OSError as e:
+            # V6.7: Verlangt Windows Adminrechte (740) oder blockiert der normale Start, über die Shell
+            # starten; dann fragt Windows selbst nach (UAC) statt still zu scheitern.
+            if getattr(e, "winerror", None) == 225:
+                self._on_failed(update_error_text(e))
+                return
+            verb = "runas" if getattr(e, "winerror", None) == 740 else "open"
+            rc = ctypes.windll.shell32.ShellExecuteW(None, verb, path, subprocess.list2cmdline(args), None, 1)
+            if rc <= 32:
+                self._on_failed(update_error_text(e))
+                return
         except Exception as e:
-            self._on_failed(str(e))
+            self._on_failed(update_error_text(e))
             return
         self.app.quit()
 

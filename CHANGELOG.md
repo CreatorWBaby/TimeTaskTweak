@@ -9,16 +9,31 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: Grafiktabletts, Touchscreens, Remote-Desktop/Parsec, virtuelle Maschinen und künstliche Eingaben (Makros, Maus-Software, Steam Input) verfälschen die Messung nicht mehr.
 - Fix: Die Maus-Messung bleibt nicht mehr hängen, wenn eine Maustaste über einem Admin-Fenster oder im UAC-Dialog losgelassen wurde.
 - Fix: Hersteller-/Modellkennung (VID:PID) bei Bluetooth-Mäusen wird richtig angezeigt.
+- Fix: Updater auf anderen PCs. Fehlen Windows Stammzertifikate oder blockt ein Proxy die Verbindung, lädt TimeTaskTweak über das in Windows eingebaute curl. Ist die GitHub-Schnittstelle gesperrt oder ausgelastet, wird die neueste Version über die normale Release-Seite ermittelt. Verlangt der Installer Adminrechte, fragt Windows jetzt nach, statt dass das Update still scheitert.
+- Fix: Updater-Meldungen ("neueste Version", Fehler) erscheinen jetzt als Fenster mit verständlichem Grund. Vorher kam nur eine Windows-Benachrichtigung, die bei abgeschalteten Benachrichtigungen niemand sah.
+- Fix: Tweaks-Liste lässt sich auf allen Bildschirmen scrollen. Die Höhe passt sich jetzt an Bildschirm, Skalierung (125/150 %) und zweiten Monitor an, das Fenster bleibt komplett im Bild. Breitere, besser sichtbare Bildlaufleiste.
+- Fix: Schalter zeigen auf Windows in anderen Sprachen den richtigen Zustand (Energieplan, Dynamic Tick). Ein hängendes powercfg/bcdedit blockiert die Schalter nicht mehr.
+- Schneller: Spielerkennung und Game Boost lesen die Prozessliste direkt statt alle paar Sekunden tasklist zu starten. Die GPU-Temperatur ohne Afterburner kommt direkt vom NVIDIA-Treiber statt über nvidia-smi (das konnte in Spielen kurze Ruckler machen). Das Fenster wird nur noch neu gezeichnet, wenn sich ein Wert ändert.
 [en]
 - Fix: mouse polling rate on other PCs and mice. It used to be computed from the fastest gaps between two mouse reports; on PCs that process reports unevenly (busy, slower, different drivers) this gave values that were too high or jumped around (e.g. 1300 Hz instead of 1000 Hz). Now it also counts how many reports arrive per time window and rounds to the usual rate (125/250/500/1000/2000/4000/8000 Hz).
 - Fix: drawing tablets, touchscreens, Remote Desktop/Parsec, virtual machines and synthetic input (macros, mouse software, Steam Input) no longer distort the measurement.
 - Fix: the mouse measurement no longer gets stuck when a mouse button was released over an admin window or in the UAC prompt.
 - Fix: vendor/model ID (VID:PID) of Bluetooth mice is shown correctly.
+- Fix: updater on other PCs. If Windows is missing root certificates or a proxy blocks the connection, TimeTaskTweak downloads via Windows' built-in curl. If the GitHub API is blocked or rate-limited, the latest version is taken from the normal release page. If the installer needs admin rights, Windows now asks instead of the update failing silently.
+- Fix: updater messages ("latest version", errors) now show as a window with a clear reason. Before, only a Windows notification appeared, which nobody saw with notifications turned off.
+- Fix: the tweaks list can be scrolled on every screen. Its height now adapts to the screen, scaling (125/150 %) and a second monitor, and the window stays fully visible. Wider, more visible scrollbar.
+- Fix: switches show the correct state on Windows in other languages (power plan, dynamic tick). A hanging powercfg/bcdedit no longer blocks the switches.
+- Faster: game detection and Game Boost read the process list directly instead of starting tasklist every few seconds. Without Afterburner the GPU temperature comes straight from the NVIDIA driver instead of nvidia-smi (which could cause short stutters in games). The window only redraws when a value changes.
 [ru]
 - Исправлено: частота опроса мыши на других ПК и мышах. Раньше она считалась по самым коротким интервалам между отчётами мыши; на ПК, которые обрабатывают отчёты неравномерно (загруженные, более медленные, другие драйверы), значения получались завышенными или скакали (например, 1300 Гц вместо 1000 Гц). Теперь дополнительно считается число отчётов за интервал времени, а результат округляется до обычной частоты (125/250/500/1000/2000/4000/8000 Гц).
 - Исправлено: графические планшеты, сенсорные экраны, удалённый рабочий стол/Parsec, виртуальные машины и искусственный ввод (макросы, ПО мыши, Steam Input) больше не искажают измерение.
 - Исправлено: измерение мыши больше не зависает, если кнопку мыши отпустили над окном администратора или в окне UAC.
 - Исправлено: идентификатор производителя/модели (VID:PID) Bluetooth-мышей отображается правильно.
+- Исправлено: обновление на других ПК. Если в Windows нет корневых сертификатов или прокси блокирует соединение, TimeTaskTweak загружает через встроенный в Windows curl. Если API GitHub заблокирован или перегружен, последняя версия определяется через обычную страницу релизов. Если установщику нужны права администратора, Windows теперь спрашивает, а обновление не обрывается молча.
+- Исправлено: сообщения обновления («последняя версия», ошибки) теперь показываются окном с понятной причиной. Раньше было только уведомление Windows, которое при выключенных уведомлениях никто не видел.
+- Исправлено: список твиков прокручивается на любом экране. Высота подстраивается под экран, масштаб (125/150 %) и второй монитор, окно остаётся полностью видимым. Полоса прокрутки шире и заметнее.
+- Исправлено: переключатели показывают верное состояние в Windows на других языках (схема питания, dynamic tick). Зависший powercfg/bcdedit больше не блокирует переключатели.
+- Быстрее: распознавание игр и Game Boost читают список процессов напрямую, а не запускают tasklist каждые несколько секунд. Без Afterburner температура GPU берётся прямо из драйвера NVIDIA, а не через nvidia-smi (это могло вызывать короткие подтормаживания в играх). Окно перерисовывается только при изменении значений.
 
 ## V6.6
 [de]
