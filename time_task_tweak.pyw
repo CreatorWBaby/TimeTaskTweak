@@ -679,7 +679,7 @@ TR.update({
     'Spielmodus ein/aus:': ('Game mode on/off:', 'Игровой режим вкл/выкл:'),
     'Spielmodus: %s': ('Game mode: %s', 'Игровой режим: %s'),
     'Standard': ('Default', 'По умолчанию'),
-    'Standard (FPS, Ping, Maus)': ('Standard (FPS, ping, mouse)', 'Стандартный (FPS, пинг, мышь)'),
+    'Standard (Programm, FPS, Ping, Maus, Tastatur)': ('Standard (program, FPS, ping, mouse, keyboard)', 'Стандартный (программа, FPS, пинг, мышь, клавиатура)'),
     'Stattdessen Ingame-Overlay einblenden': ('Show the in-game overlay instead', 'Вместо него показывать игровой оверлей'),
     'Stellt den Zustand von vor dem Klick auf Gaming-Einstellungen wieder her.': ('Restores the state from before clicking Gaming settings.', 'Восстанавливает состояние до нажатия «Игровые настройки».'),
     'Temperatur': ('Temperature', 'Температура'),
@@ -708,6 +708,11 @@ TR.update({
     'schlecht': ('bad', 'плохо'),
     'unten links': ('bottom left', 'снизу слева'),
     'unten rechts': ('bottom right', 'снизу справа'),
+    'kein 3D-Programm': ('no 3D program', 'нет 3D-программы'),
+    'RivaTuner nicht gestartet': ('RivaTuner not running', 'RivaTuner не запущен'),
+    'Verzögerung Ø %.1f ms': ('delay avg %.1f ms', 'задержка ср. %.1f мс'),
+    '%s: keine TCP-Verbindung → Internet': ('%s: no TCP connection → internet', '%s: нет TCP-соединения → интернет'),
+    'Automatisch: Programm im Vordergrund': ('Automatic: program in the foreground', 'Автоматически: программа на переднем плане'),
     'Ingame-Overlay: %s': ('In-game overlay: %s', 'Игровой оверлей: %s'),
     '– kein Profil –': ('– no profile –', '– без профиля –'),
     'Hintergrund-Apps aus': ('Background apps off', 'Фоновые приложения выкл.'),
@@ -2175,7 +2180,7 @@ class NetMonitor:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.mode = ("internet", "1.1.1.1")
+        self.mode = ("auto", "")
         self.samples = deque(maxlen=40)
         self.info = {"status": "…", "target": "", "label": "", "method": ""}
         self._stop = threading.Event()
@@ -2209,6 +2214,17 @@ class NetMonitor:
 
     def _resolve(self, mode):
         kind = mode[0]
+        if kind == "auto":                               # Programm im Vordergrund
+            _pid, fg = foreground_proc()
+            if fg:
+                hit = self._resolve(("app", fg))
+                if hit[0] is not None:
+                    return hit
+                tgt, err = self._resolve(("internet", "1.1.1.1"))
+                if tgt:
+                    return (tgt[0], tgt[1], tgt[2], tr("%s: keine TCP-Verbindung → Internet") % fg), None
+                return tgt, err
+            return self._resolve(("internet", "1.1.1.1"))
         if kind in ("internet", "custom"):
             host = (mode[1] if len(mode) > 1 else "").strip()
             if not host:
@@ -2226,7 +2242,7 @@ class NetMonitor:
                 self._dns[host] = hit
             return (hit[0], 443, hit[1], tr("Internet") if kind == "internet" else host), None
         now = time.time()                                # Anwendung
-        if now - self._app_cache[0] > 3.0:
+        if now - self._app_cache[0] > 3.0 or (self._app_cache[1] and self._app_cache[1][3] != mode[1]):
             conns = [c for c in list_connections() if c[0].lower() == mode[1].lower()]
             best = None
             if conns:
@@ -3394,6 +3410,31 @@ def tweak_backup_load(path):
 import base64
 
 
+_LAST_FG = [None, ""]      # pid, Name des letzten Vordergrund-Programms (ohne TimeTaskTweak selbst)
+_IGNORE_FG = {"explorer.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe",
+              "textinputhost.exe", "lockapp.exe"}
+
+
+def foreground_proc():
+    """(pid, exe-Name) des Programms im Vordergrund. TimeTaskTweak selbst und Desktop/Startmenü werden übersprungen,
+    dann bleibt das zuletzt aktive Programm gültig."""
+    try:
+        u32 = ctypes.windll.user32
+        u32.GetForegroundWindow.restype = wt.HWND
+        hwnd = u32.GetForegroundWindow()
+        pid = wt.DWORD(0)
+        if hwnd:
+            u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        pid = int(pid.value)
+        if pid and pid != os.getpid():
+            name = _proc_name(pid)
+            if name and name.lower() not in _IGNORE_FG and name.lower() != "timetasktweak.exe":
+                _LAST_FG[0], _LAST_FG[1] = pid, name
+    except Exception:
+        pass
+    return _LAST_FG[0], _LAST_FG[1]
+
+
 class RtssReader:
     """Liest die Bildrate des Spiels im Vordergrund aus RivaTuner Statistics Server (kommt mit MSI Afterburner).
     Nur lesend. read() -> (exe-Name, pid, FPS, Frametime in ms, Zeitstempel) oder None."""
@@ -3440,7 +3481,8 @@ class RtssReader:
         self._h, self._base = h, base
         return True
 
-    def read(self):
+    def read(self, want_pid=None):
+        """want_pid: nur dieses Programm (Vordergrund). Ohne: das zuletzt aktive 3D-Programm laut RTSS."""
         if not self._ensure():
             return None
         hdr = ctypes.string_at(self._base, 72)
@@ -3449,7 +3491,9 @@ class RtssReader:
             self.close()                 # RTSS beendet oder neu gestartet -> später neu öffnen
             return None
         idx = None
-        if ver >= 0x00020010:
+        if want_pid:
+            pass                         # alle Einträge nach der PID durchsuchen
+        elif ver >= 0x00020010:
             fg, fgpid = struct.unpack_from("<2I", hdr, 64)
             if fg < asize and fgpid:
                 idx = fg
@@ -3458,7 +3502,7 @@ class RtssReader:
         for i in cands:
             raw = ctypes.string_at(self._base + aoff + i * esize, 284)
             pid, = struct.unpack_from("<I", raw, 0)
-            if not pid:
+            if not pid or (want_pid and pid != want_pid):
                 continue
             t0, t1, frames, ft = struct.unpack_from("<4I", raw, 268)
             if t1 <= t0 or not frames:
@@ -3500,9 +3544,14 @@ class FpsMonitor:
             rd = RtssReader()
         except Exception:
             return
+        n = 0
+        fg = None
         while not self._stop.wait(0.02):
+            n = (n + 1) % 12
+            if not n:                                 # ca. 4x pro Sekunde: welches Programm ist vorne?
+                fg = foreground_proc()[0]
             try:
-                r = rd.read()
+                r = rd.read(fg)
             except Exception:
                 r = None
             now = time.monotonic()
@@ -4788,7 +4837,8 @@ class Overlay(RoundedWidget):
             self.mini.hide()
 
     def mini_html(self, mode):
-        """Inhalt des Ingame-Overlays. Standard: eine Zeile (FPS, Ping, Maus). Erweitert: eine Zeile pro Bereich."""
+        """Inhalt des Ingame-Overlays, bezogen auf das Programm im Vordergrund.
+        Standard: Programm, FPS, Ping, Maus, Tastatur. Erweitert: zusätzlich Details, Temperaturen, Afterburner."""
         d = self.design
         rows = d["rows"]
         lc, vc = d["label"], d["value"]
@@ -4798,35 +4848,57 @@ class Overlay(RoundedWidget):
 
         def item(label, value, color=None):
             return "<span style='color:%s'>%s</span> <b style='color:%s'>%s</b>" % (lc, label, color or vc, value)
+
+        def small(text):
+            return "<span style='color:%s; font-size:%dpx'>%s</span>" % (lc, max(9, px - 2), html.escape(text))
+        _pid, fg = foreground_proc()
+        if fg:
+            lines.append(["<b style='color:%s'>▶ %s</b>" % (d["accent"], html.escape(fg))])
         st = self.live.get("fps")
         if rows.get("fps", True):
             if st:
                 drop = st["drop"] and _ttt_get("FpsWarn", "1") == "1"
                 ln = [item("FPS", "%.0f%s" % (st["fps"], " ⚠" if drop else ""), "#e5484d" if drop else None)]
                 if st["low1"]:
-                    ln.append(item("1%", "%.0f" % st["low1"]))
-                if ext and st["avg"]:
+                    ln.append(item("1% Low", "%.0f" % st["low1"]))
+                if st["avg"]:
                     ln.append(item("Ø", "%.0f" % st["avg"]))
             else:
-                ln = [item("FPS", "–")]
+                ln = [item("FPS", "–"), small(tr("kein 3D-Programm") if (FPS_MON and FPS_MON.available)
+                                              else tr("RivaTuner nicht gestartet"))]
             lines.append(ln)
         net = self.live.get("net")
-        if rows.get("net", True) and net and net.get("status") == "ok" and net.get("n"):
-            cur = net.get("cur")
-            ln = [item("Ping", "%.0f ms" % cur if cur is not None else "Timeout", "#e5484d" if cur is None else None)]
-            if ext and "avg" in net:
-                ln.append(item(tr("Jitter"), "%.1f" % net["jitter"]))
-                ln.append(item(tr("Verlust"), "%d %%" % round(net["loss"]), "#e5484d" if net["loss"] > 0 else None))
-            lines.append(ln)
-        ln = []
+        if rows.get("net", True):
+            if net and net.get("status") == "ok" and net.get("n"):
+                cur = net.get("cur")
+                ln = [item("Ping", ("&lt;1 ms" if cur < 1 else "%.0f ms" % cur) if cur is not None else "Timeout",
+                           "#e5484d" if cur is None else None)]
+                if "avg" in net:
+                    ln.append(item("Ø", "%.0f" % net["avg"]))
+                    ln.append(item(tr("Jitter"), "%.1f" % net["jitter"]))
+                    ln.append(item(tr("Verlust"), "%d %%" % round(net["loss"]), "#e5484d" if net["loss"] > 0 else None))
+                lines.append(ln)
+                if ext:
+                    lines.append([small("→ %s · %s · %s" % (net.get("target", ""), net.get("label", ""), net.get("method", "")))])
+            else:
+                lines.append([item("Ping", "…")])
         m = self.live.get("mouse")
-        if rows.get("mouse", True) and m:
-            ln.append(item(tr("Maus"), "%.2f ms" % m[0]))
+        if rows.get("mouse", True):
+            if m:
+                lines.append([item(tr("Maus"), "%.2f ms" % m[0]), item("", "%.0f Hz" % m[1]),
+                              small(" · ".join(x for x in (m[4], m[5]) if x) + ("" if m[3] else tr(" · zuletzt")))])
+            else:
+                lines.append([item(tr("Maus"), "–")])
         k = self.live.get("key")
-        if ext and rows.get("key", True) and k:
-            ln.append(item(tr("Tastatur"), "%.1f ms" % k[0]))
-        if ln:
-            lines.append(ln)
+        if rows.get("key", True):
+            if k:
+                ln = [item(tr("Tastatur"), "%.1f ms" % k[0]), item("", "%.0f Hz" % k[1])]
+                if ext:
+                    ln.append(small(tr("Verzögerung Ø %.1f ms") % (k[0] / 2.0)))
+                ln.append(small((k[4] or "") + ("" if k[3] else tr(" · zuletzt"))))
+                lines.append(ln)
+            else:
+                lines.append([item(tr("Tastatur"), "–")])
         temp = self.live.get("temp")
         if rows.get("temp", True) and temp:
             hot = {w[0] for w in temp[2]}
@@ -4839,9 +4911,9 @@ class Overlay(RoundedWidget):
             if ab[0]:
                 lines.append([item("GPU", html.escape(ab[0]))])
             if ab[1]:
-                lines.append(["<span style='color:%s'>%s</span>" % (lc, html.escape(ab[1]))])
+                lines.append([small(ab[1])])
         sep = "&nbsp;&nbsp;"
-        body = ("<br>" if ext else sep).join(sep.join(ln) for ln in lines)
+        body = "<br>".join(sep.join(x for x in ln if x) for ln in lines)
         return "<div style=\"font: %dpx 'Segoe UI'\">%s</div>" % (px, body or "TimeTaskTweak")
 
     def apply_design(self, reposition=False):
@@ -4967,10 +5039,11 @@ class Overlay(RoundedWidget):
 
 
     def _refresh_apps(self):
-        cur = self.cmb_app.currentData() or "internet|1.1.1.1"
+        cur = self.cmb_app.currentData() or "auto|"
         apps = net_apps()
         self.cmb_app.blockSignals(True)
         self.cmb_app.clear()
+        self.cmb_app.addItem(tr("Automatisch: Programm im Vordergrund"), "auto|")
         self.cmb_app.addItem(tr("Internet allgemein (1.1.1.1)"), "internet|1.1.1.1")
         self.cmb_app.addItem(tr("Eigenes Ziel …"), "custom|")
         for n, c in apps:
@@ -5534,7 +5607,7 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Ecke:"), self.cmb_corner)
         self.cmb_mode = QComboBox()
         self.cmb_mode.setStyleSheet(COMBO_CSS)
-        self.cmb_mode.addItem(tr("Standard (FPS, Ping, Maus)"), "standard")
+        self.cmb_mode.addItem(tr("Standard (Programm, FPS, Ping, Maus, Tastatur)"), "standard")
         self.cmb_mode.addItem(tr("Erweitert (alle gewählten Werte inkl. Afterburner)"), "extended")
         self.cmb_mode.setCurrentIndex(max(0, self.cmb_mode.findData(self.d["mini_mode"])))
         f.addRow(tr("Umfang:"), self.cmb_mode)
