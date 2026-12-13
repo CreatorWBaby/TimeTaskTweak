@@ -708,6 +708,7 @@ TR.update({
     'schlecht': ('bad', 'плохо'),
     'unten links': ('bottom left', 'снизу слева'),
     'unten rechts': ('bottom right', 'снизу справа'),
+    'Ingame-Overlay: %s': ('In-game overlay: %s', 'Игровой оверлей: %s'),
     '– kein Profil –': ('– no profile –', '– без профиля –'),
     'Hintergrund-Apps aus': ('Background apps off', 'Фоновые приложения выкл.'),
     'Store-Apps dürfen nicht im Hintergrund laufen (Windows-Einstellung)': ('Store apps may not run in the background (Windows setting)', 'Приложениям Store запрещено работать в фоне (настройка Windows)'),
@@ -4913,6 +4914,8 @@ class Overlay(RoundedWidget):
                 self.mini_user = True
                 self.mini_force = not (self._game and self.design["mini_on"])
             self._update_mini()
+            self._info(tr("Ingame-Overlay: %s") % (tr("an") if self.mini.isVisible() else tr("aus")) +
+                       ("" if self._game else "  (" + tr("kein Spiel erkannt") + ")"))
         elif action == "gameboost":
             tw = next(t for t in TWEAKS if t.tid == "game_boost")
             want = not gb_enabled()
@@ -5414,15 +5417,39 @@ class MiniOverlay(QWidget):
             self.lbl.setText(txt)
             self.adjustSize()
         self.place()
-        self._n = (self._n + 1) % 4
-        if not self._n:
-            try:      # über Spielen im randlosen Vollbild im Vordergrund bleiben
-                ctypes.windll.user32.SetWindowPos(int(self.winId()), -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
-            except Exception:
-                pass
+        self._topmost()
+
+    def _topmost(self):
+        """Fenster an die Spitze der 'immer im Vordergrund'-Ebene holen (randlose Spiele setzen sich oft selbst dorthin).
+        Wichtig: HWND_TOPMOST (-1) muss als Zeiger übergeben werden, sonst schlägt der Aufruf unter 64 Bit still fehl."""
+        try:
+            u32 = ctypes.windll.user32
+            u32.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT]
+            u32.SetWindowPos.restype = wt.BOOL
+            # SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW
+            u32.SetWindowPos(wt.HWND(int(self.winId())), wt.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+        except Exception:
+            pass
+
+    def _game_screen(self):
+        """Bildschirm, auf dem das Spiel (Vordergrundfenster) läuft – sonst der Hauptbildschirm."""
+        try:
+            u32 = ctypes.windll.user32
+            u32.GetForegroundWindow.restype = wt.HWND
+            hwnd = u32.GetForegroundWindow()
+            r = wt.RECT()
+            if hwnd and u32.GetWindowRect(hwnd, ctypes.byref(r)):
+                cx, cy = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+                for sc in QGuiApplication.screens():
+                    g, f = sc.geometry(), sc.devicePixelRatio()
+                    if g.x() * f <= cx < (g.x() + g.width()) * f and g.y() * f <= cy < (g.y() + g.height()) * f:
+                        return sc
+        except Exception:
+            pass
+        return QGuiApplication.primaryScreen()
 
     def place(self):
-        geo = QGuiApplication.primaryScreen().geometry()
+        geo = self._game_screen().geometry()
         c = self.ov.design["mini_corner"]
         m = 12
         x = geo.left() + m if c in ("tl", "bl") else geo.right() - self.width() - m
