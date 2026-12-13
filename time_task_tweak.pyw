@@ -8146,6 +8146,47 @@ def acquire_single_instance():
         time.sleep(0.25)
 
 
+# V6.7.2: Hänger-Rekorder. Hängt das Programmfenster länger als 4 s, schreibt Python (aus einem eigenen,
+# nicht blockierbaren Wächter-Thread) auf, woran jeder Programmteil gerade arbeitet:
+# %APPDATA%\TimeTaskTweak\freeze_log.txt. Kostet praktisch nichts.
+_FREEZE = {}
+
+
+def install_freeze_recorder(app):
+    try:
+        import faulthandler
+        os.makedirs(APP_DIR, exist_ok=True)
+        path = os.path.join(APP_DIR, "freeze_log.txt")
+        try:
+            if os.path.getsize(path) > 512 * 1024:
+                os.replace(path, path + ".old")
+        except OSError:
+            pass
+        f = open(path, "a", encoding="utf-8")
+        f.write("\n=== Start V%s %s ===\n" % (VERSION_LABEL, time.strftime("%Y-%m-%d %H:%M:%S")))
+        f.flush()
+        _FREEZE.update(file=f, last=time.monotonic(), fh=faulthandler)
+
+        def beat():
+            now = time.monotonic()
+            gap = now - _FREEZE["last"]
+            _FREEZE["last"] = now
+            if gap > 4.0:
+                f.write("--- Hänger bis %s, Dauer %.1f s ---\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), gap))
+                f.flush()
+            faulthandler.cancel_dump_traceback_later()
+            faulthandler.dump_traceback_later(4.0, repeat=False, file=f)
+
+        t = QTimer(app)
+        t.timeout.connect(beat)
+        t.start(1000)
+        _FREEZE["timer"] = t
+        beat()
+        app.aboutToQuit.connect(faulthandler.cancel_dump_traceback_later)
+    except Exception:
+        pass
+
+
 def main():
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("WBABY.TimeTaskTweak")
@@ -8157,6 +8198,7 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TimeTaskTweak")
     install_ui_assets()
+    install_freeze_recorder(app)
     if "--setup-tools" in sys.argv:            # Einrichtung Afterburner/RivaTuner (mit Adminrechten)
         SetupToolsDialog().exec()
         sys.exit(0)

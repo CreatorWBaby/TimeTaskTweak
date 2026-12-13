@@ -9,16 +9,19 @@ Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 - Fix: Gaming-Tastaturen, die sich über mehrere Kanäle melden (z. B. 6-Tasten- und N-Tasten-Modus), werden als eine Tastatur gezählt. Virtuelle Tastaturen von Programmen werden ignoriert.
 - Bei Bluetooth- und PS/2-Tastaturen wird wie bisher gemessen (mehrere Tasten zugleich drücken).
 - Neu: TimeTaskTweak kann nicht mehr doppelt geöffnet werden. Ein zweiter Start holt das laufende Fenster nach vorne, auch aus dem Infobereich.
+- Neu: Hängt das Programmfenster länger als 4 Sekunden, wird automatisch festgehalten, woran es hängt (%APPDATA%\TimeTaskTweak\freeze_log.txt). Damit lassen sich seltene Hänger gezielt beheben.
 [en]
 - New: For USB keyboards (including wireless receivers) the polling rate is read directly from the device. It shows instantly, without typing, and is equally accurate on every PC. Before, it was estimated from the gaps between key presses, which depended on the PC, typing style and keyboard.
 - Fix: Gaming keyboards that report over several channels (e.g. 6-key and N-key mode) are counted as one keyboard. Virtual keyboards created by software are ignored.
 - Bluetooth and PS/2 keyboards are still measured (press several keys at once).
 - New: TimeTaskTweak can no longer be opened twice. Starting it again brings the running window to the front, also from the tray.
+- New: If the program window hangs for more than 4 seconds, the cause is recorded automatically (%APPDATA%\TimeTaskTweak\freeze_log.txt), so rare hangs can be fixed.
 [ru]
 - Новое: у USB-клавиатур (в том числе с беспроводным приёмником) частота опроса читается прямо из устройства. Она видна сразу, без нажатий, и одинаково точна на любом ПК. Раньше она оценивалась по интервалам между нажатиями и зависела от ПК, манеры печати и клавиатуры.
 - Исправлено: игровые клавиатуры, которые передают данные по нескольким каналам (например, режимы 6 клавиш и N клавиш), считаются одной клавиатурой. Виртуальные клавиатуры программ игнорируются.
 - Клавиатуры Bluetooth и PS/2 по-прежнему измеряются (нажмите несколько клавиш одновременно).
 - Новое: TimeTaskTweak больше нельзя открыть дважды. Повторный запуск выводит уже открытое окно на передний план, в том числе из области уведомлений.
+- Новое: если окно программы зависает дольше 4 секунд, причина автоматически записывается (%APPDATA%\TimeTaskTweak\freeze_log.txt), чтобы редкие зависания можно было исправить.
 
 ## V6.7.1
 [de]
