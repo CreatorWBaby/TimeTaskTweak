@@ -950,6 +950,40 @@ def _count_poll_hz(ts, win_ns=200_000_000, step_ns=20_000_000):
     return rates[min(len(rates) - 1, int(len(rates) * 0.7))]
 
 
+def _estimate_key_hz(d):
+    """Abfragerate einer Tastatur aus den Abständen (ms) zwischen echten Tastenereignissen
+    (Drücken/Loslassen verschiedener Tasten, ohne automatische Wiederholung).
+
+    V6.7: Eine Tastatur meldet nur bei Änderungen. Die Abstände zwischen zwei Ereignissen sind daher
+    Vielfache des Abfragetakts, der Rest ist Zufall (wann man die Tasten drückt). Bis V6.6 wurde der
+    Median der kürzeren Hälfte genommen, das maß vor allem die eigene Tipp-Geschwindigkeit und
+    schwankte von PC zu PC. Jetzt wird der Takt gesucht, auf dessen Vielfache die Abstände fallen:
+    die niedrigste übliche Rate, bei der das für die meisten Abstände stimmt.
+    Gelingt das nicht (stark schwankende Verarbeitung, zu wenige knappe Abstände), dient der kürzeste
+    sichere Abstand als Untergrenze: zwei Berichte können nie näher beieinander liegen als ein Takt.
+    Rückgabe: (Hz, sicher) bzw. (None, False)."""
+    d = sorted(x for x in d if 0.3 < x <= 40.0)
+    if len(d) < 10:
+        return None, False
+    # Zwei Berichte liegen nie näher als ein Takt: der (fast) kürzeste Abstand begrenzt die Rate nach unten.
+    low = d[int(len(d) * 0.1)]
+    lb = 1000.0 / (low * 1.3)
+    for r in _MOUSE_RATES:
+        if r < lb:
+            continue
+        p = 1000.0 / r
+        k = [x for x in d if x <= 12 * p + 0.5]
+        if len(k) < 10:
+            continue
+        hit = sum(1 for x in k if round(x / p) >= 1 and abs(x - round(x / p) * p) <= 0.2 * p)
+        if hit >= 0.75 * len(k):
+            return float(r), True
+    for r in _MOUSE_RATES:                            # kein klarer Takt: Untergrenze ("mindestens")
+        if r >= 1000.0 / low * 0.9:
+            return float(r), False
+    return float(_MOUSE_RATES[-1]), False
+
+
 def _device_path(hdev):
     try:
         RIDI_DEVICENAME = 0x20000007
@@ -994,6 +1028,7 @@ class InputMonitor:
         self.kdev = {}                   # hDevice -> deque[(zeit_ns, abstand_ms)]
         self._last_kt = {}               # hDevice -> Zeit des letzten Tastenereignisses
         self._kconn = {}                 # hDevice -> Verbindungsart
+        self._kheld = {}                 # hDevice -> gerade gedrückte Tasten (Wiederholungen erkennen)
         self._mconn = {}                 # hDevice -> (Verbindungsart, VID:PID)
         self._sensor = None              # hDevice der Maus, die gerade gemessen wird
         self._mhist = deque()            # (zeit_ns, schätzwert_ms) der letzten 10 s
@@ -1033,6 +1068,7 @@ class InputMonitor:
             self._last_mouse = {}
             self._last_key = None
             self.kdev = {}
+            self._kheld = {}
             self._last_kt = {}
             self._last = {}
 
@@ -1138,26 +1174,29 @@ class InputMonitor:
         return "\n".join(lines)
 
     def key_stat(self):
-        """Tastatur als Ganzes: Abfrage-Takt aus den Abständen aller Tastenereignisse eines
-        Geräts (Tasten-Abstände < 20 ms). Es zählt das schnellste Gerät (die echte Tastatur);
+        """Tastatur als Ganzes: Abfrage-Takt aus den Abständen echter Tastenereignisse eines Geräts
+        (siehe _estimate_key_hz). Es zählt das Gerät mit den meisten Ereignissen (die echte Tastatur);
         der Wert wird gehalten, wenn gerade nichts getippt wird.
-        Rückgabe: (ms, Hz, Anzahl, live, Verbindung) oder None."""
-        cutoff = time.perf_counter_ns() - int(30.0 * 1e9)
-        best = None
+        Rückgabe: (ms, Hz, Anzahl, live, Verbindung, sicher) oder None. sicher=False: nur Untergrenze."""
+        cutoff = time.perf_counter_ns() - int(60.0 * 1e9)
         with self.lock:
             streams = [(dev, [dt for (t, dt) in dq if t >= cutoff]) for dev, dq in self.kdev.items()]
             conns = dict(self._kconn)
-        for dev, data in streams:
-            if len(data) >= 6:
-                data.sort()
-                med = statistics.median(data[:max(3, len(data) // 2)])  # schnellere Hälfte
-                if med > 0 and (best is None or med < best[0]):
-                    best = (med, 1000.0 / med, len(data), True, conns.get(dev, ""))
+        streams = [(dev, data) for dev, data in streams if len(data) >= 8]
+        best = None
+        if streams:
+            dev, data = max(streams, key=lambda x: len(x[1]))
+            hz, sure = _estimate_key_hz(data)
+            if hz:
+                best = (1000.0 / hz, hz, len(data), True, conns.get(dev, ""), sure)
+                prev = self._last.get("key")
+                if not sure and prev and prev[5] and prev[4] == best[4]:
+                    best = prev[:3] + (True,) + prev[4:]   # sicherer Wert von vorhin bleibt stehen
         if best:
             self._last["key"] = best
             return best
         last = self._last.get("key")
-        return (last[0], last[1], last[2], False, last[4]) if last else None
+        return (last[0], last[1], last[2], False, last[4], last[5]) if last else None
 
     def _stat(self, dq, window_s, min_n, key):
         """(median_ms, Hz, Anzahl, live). live=False: keine neuen Daten, letzter Wert."""
@@ -1222,14 +1261,30 @@ class InputMonitor:
                         dq.append(t)
                     self._last_mouse[dev] = t
         elif ri.header.dwType == 1:  # Tastatur
+            k = ri.data.keyboard
             dev = ri.header.hDevice or 0
+            # V6.7: nicht gemessen werden künstliche Eingaben (hDevice 0: Makros, Fernsteuerung,
+            # Bildschirmtastatur), Hilfs-Ereignisse ohne echte Taste (VKey 255, z. B. die "Fake-Shifts"
+            # mancher Laptops/Layouts) und die automatische Wiederholung beim Gedrückthalten.
+            if not dev or k.VKey in (0, 0xFF):
+                return
+            key = (k.MakeCode, k.Flags & 0x06)               # Scancode + E0/E1-Präfix
+            up = bool(k.Flags & 0x01)
             if dev not in self._kconn:
                 self._kconn[dev] = _device_conn_type(dev)
+            held = self._kheld.setdefault(dev, {})           # Taste -> Zeit des letzten Ereignisses
+            if up:
+                held.pop(key, None)
+            elif key in held and t - held[key] < 1e9:
+                held[key] = t
+                return                                       # Wiederholung, kein neuer Bericht
+            else:                                            # (fehlte das Loslassen, gilt sie nach 1 s neu)
+                held[key] = t
             with self.lock:
                 last = self._last_kt.get(dev)
                 if last is not None:
                     dt = (t - last) / 1e6
-                    if 0.5 < dt <= 20.0:
+                    if 0.3 < dt <= 40.0:
                         dq = self.kdev.get(dev)
                         if dq is None:
                             dq = self.kdev[dev] = deque(maxlen=600)
@@ -5395,7 +5450,7 @@ class Overlay(RoundedWidget):
         if k:
             _set_text(self.lbl_key, 
                 self._row(tr("Tastatur:"), "%.1f ms" % k[0],
-                          "(%.0f Hz)%s" % (k[1], "" if k[3] else tr(" · zuletzt"))) +
+                          "(%s%.0f Hz)%s" % ("" if k[5] else "≥", k[1], "" if k[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
                 (tr("Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms") %
                  (k[4] or tr("unbekannt"), k[0] / 2.0, k[0])))
@@ -5612,7 +5667,7 @@ class Overlay(RoundedWidget):
         k = self.live.get("key")
         if rows.get("key", True):
             if k:
-                ln = [item(tr("Tastatur"), "%.1f ms" % k[0]), item("", "%.0f Hz" % k[1])]
+                ln = [item(tr("Tastatur"), "%.1f ms" % k[0]), item("", "%s%.0f Hz" % ("" if k[5] else "≥", k[1]))]
                 if ext:
                     ln.append(small(tr("Verzögerung Ø %.1f ms") % (k[0] / 2.0)))
                 ln.append(small((k[4] or "") + ("" if k[3] else tr(" · zuletzt"))))
