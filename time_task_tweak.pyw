@@ -33,8 +33,8 @@ import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.4"
-APP_BETA = True          # Testversionen: True -> Anzeige "V6.4 beta"; für das Release auf False
+APP_VERSION = "6.5"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.5 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -610,6 +610,110 @@ TR.update({
     'Hinweis': ('Note', 'Примечание'),
 })
 
+TR.update({
+    '%s erkannt – großes Fenster ausgeblendet. Ingame-Overlay ein/aus: %s': ('%s detected – main window hidden. In-game overlay on/off: %s', '%s обнаружена – главное окно скрыто. Игровой оверлей вкл/выкл: %s'),
+    'Akzentfarbe:': ('Accent color:', 'Цвет акцента:'),
+    'Als Code teilen': ('Share as code', 'Поделиться кодом'),
+    'Angezeigte Werte:': ('Shown values:', 'Показываемые значения:'),
+    'Bei FPS-Einbrüchen warnen (unter 60 % des Durchschnitts)': ('Warn on FPS drops (below 60 % of average)', 'Предупреждать о просадках FPS (ниже 60 % от среднего)'),
+    'Bei zu hoher Temperatur warnen (Overlay wird rot + Hinweis)': ('Warn on high temperature (overlay turns red + notification)', 'Предупреждать о перегреве (оверлей краснеет + уведомление)'),
+    'Bewertung': ('Rating', 'Оценка'),
+    'Bildrate des Spiels im Vordergrund aus RivaTuner Statistics Server (kommt mit MSI Afterburner).\n1% Low = so niedrig sind die FPS in den schlechtesten 1 % der Zeit (letzte 60 s, aus Stichproben).\nEin Einbruch wird gemeldet, wenn die FPS unter 60 % des Durchschnitts fallen.': ('Frame rate of the game in the foreground from RivaTuner Statistics Server (comes with MSI Afterburner).\n1% low = how low the FPS are in the worst 1 % of the time (last 60 s, sampled).\nA drop is reported when FPS fall below 60 % of the average.', 'Частота кадров игры на переднем плане из RivaTuner Statistics Server (входит в MSI Afterburner).\n1% low = насколько низок FPS в худший 1 % времени (последние 60 с, по выборке).\nПросадка отмечается, когда FPS падает ниже 60 % от среднего.'),
+    'CPU-Grenze:': ('CPU limit:', 'Порог CPU:'),
+    'Code einfügen': ('Paste code', 'Вставить код'),
+    'Code kopiert (%d Zeichen).': ('Code copied (%d characters).', 'Код скопирован (%d символов).'),
+    'Das Profil ist zu groß für einen Code (%d KB). Nutze „Exportieren …“ und schicke die Datei.': ('The profile is too big for a code (%d KB). Use "Export …" and send the file.', 'Профиль слишком большой для кода (%d КБ). Используйте «Экспорт …» и отправьте файл.'),
+    'Das ist kein TimeTaskTweak-Code (er beginnt mit TTT1:).': ('This is not a TimeTaskTweak code (it starts with TTT1:).', 'Это не код TimeTaskTweak (он начинается с TTT1:).'),
+    'Deckkraft Hintergrund:': ('Background opacity:', 'Непрозрачность фона:'),
+    'Deine Sensitivity:': ('Your sensitivity:', 'Ваша чувствительность:'),
+    'Der Code ist beschädigt oder unvollständig.': ('The code is damaged or incomplete.', 'Код повреждён или неполон.'),
+    'Der Code ist zu groß.': ('The code is too big.', 'Код слишком большой.'),
+    'Design': ('Design', 'Оформление'),
+    'Design auf Standard zurücksetzen': ('Reset design to default', 'Сбросить оформление'),
+    'Dieser Code enthält das komplette Profil. Er ist in die Zwischenablage kopiert – einfach in Discord, WhatsApp usw. einfügen. Dein Freund fügt ihn im Setting Locker über „Code einfügen“ ein.': ('This code contains the whole profile. It has been copied to the clipboard – just paste it into Discord, WhatsApp etc. Your friend pastes it in the Setting Locker via "Paste code".', 'Этот код содержит весь профиль. Он скопирован в буфер обмена – просто вставьте его в Discord, WhatsApp и т. п. Друг вставляет его в Setting Locker через «Вставить код».'),
+    'Ecke:': ('Corner:', 'Угол:'),
+    'Eigene Ziele, mit Komma getrennt (z. B. Server-IP aus dem Spiel)': ('Own targets, comma separated (e.g. server IP from the game)', 'Свои цели через запятую (например, IP сервера из игры)'),
+    'Ein Profil kann nur angewendet werden, solange das Spiel geschlossen ist (sonst überschreibt es das Spiel).': ('A profile can only be applied while the game is closed (otherwise the game overwrites it).', 'Профиль можно применить только при закрытой игре (иначе игра его перезапишет).'),
+    'Ein- und ausschalten im Spiel mit dem Hotkey (Standard: Strg+Umschalt+F9). Das Overlay ist ein eigenes Fenster über dem Spiel, es greift nicht ins Spiel ein (kein Anti-Cheat-Risiko). Es funktioniert bei Fenster- und randlosem Vollbild. Bei exklusivem Vollbild verdeckt das Spiel jedes fremde Fenster – dann im Spiel auf „Randloses Fenster“ umstellen. FPS kommen aus RivaTuner (wird mit MSI Afterburner installiert).': ('Turn on and off in game with the hotkey (default: Ctrl+Shift+F9). The overlay is a separate window above the game and does not touch the game (no anti-cheat risk). It works in windowed and borderless fullscreen. In exclusive fullscreen the game covers every other window – switch the game to "Borderless window". FPS come from RivaTuner (installed with MSI Afterburner).', 'Включение и выключение в игре горячей клавишей (по умолчанию Ctrl+Shift+F9). Оверлей – отдельное окно поверх игры и не вмешивается в неё (без риска для античита). Работает в оконном и безрамочном режиме. В эксклюзивном полноэкранном режиме игра перекрывает все окна – переключите игру в «Окно без рамки». FPS берутся из RivaTuner (ставится вместе с MSI Afterburner).'),
+    'Einbruch': ('Drop', 'Просадка'),
+    'Einstellungen': ('Settings', 'Настройки'),
+    'Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen': ('Settings: in-game overlay, design, hotkeys, warnings', 'Настройки: игровой оверлей, оформление, горячие клавиши, предупреждения'),
+    'Erweitert (alle gewählten Werte inkl. Afterburner)': ('Extended (all chosen values incl. Afterburner)', 'Расширенный (все выбранные значения, вкл. Afterburner)'),
+    'Es gibt nichts rückgängig zu machen.': ('There is nothing to undo.', 'Нечего отменять.'),
+    'FPS und 1%-Lows': ('FPS and 1% lows', 'FPS и 1% low'),
+    'Farbe der Beschriftung:': ('Label color:', 'Цвет подписей:'),
+    'Farbe der Werte:': ('Value color:', 'Цвет значений:'),
+    'Farbe wählen': ('Choose color', 'Выбрать цвет'),
+    'Fertig. Grün = gut, Gelb = ok, Rot = schlecht. Wähle im Spiel die Region mit dem niedrigsten Ping.': ('Done. Green = good, yellow = ok, red = bad. Pick the region with the lowest ping in the game.', 'Готово. Зелёный = хорошо, жёлтый = нормально, красный = плохо. Выберите в игре регион с наименьшим пингом.'),
+    'Füge hier den Code ein, den du bekommen hast (er beginnt mit TTT1:).': ('Paste the code you received here (it starts with TTT1:).', 'Вставьте сюда полученный код (он начинается с TTT1:).'),
+    'GPU-/CPU-Temperatur. Grenzen einstellbar unter ⚙ › Warnungen.': ('GPU/CPU temperature. Limits under ⚙ › Warnings.', 'Температура GPU/CPU. Пороги в ⚙ › Предупреждения.'),
+    'GPU-Grenze:': ('GPU limit:', 'Порог GPU:'),
+    'Gaming-Einstellungen (1 Klick)': ('Gaming settings (1 click)', 'Игровые настройки (1 клик)'),
+    'Gaming-Einstellungen aktiv (%d geändert). Mit „Rückgängig“ zurück.': ('Gaming settings active (%d changed). "Undo" goes back.', 'Игровые настройки включены (изменено: %d). «Отменить» вернёт всё.'),
+    'Großes Fenster beim Spielstart automatisch ausblenden': ('Hide the main window automatically when a game starts', 'Скрывать главное окно при запуске игры'),
+    'Großes Fenster ein/aus:': ('Main window on/off:', 'Главное окно вкл/выкл:'),
+    'Größe:': ('Size:', 'Размер:'),
+    'Hotkey schon von einem anderen Programm belegt: %s': ('Hotkey already used by another program: %s', 'Горячая клавиша уже занята другой программой: %s'),
+    'Hotkeys': ('Hotkeys', 'Горячие клавиши'),
+    'Importieren': ('Import', 'Импорт'),
+    'Ingame-Overlay': ('In-game overlay', 'Игровой оверлей'),
+    'Ingame-Overlay ein/aus:': ('In-game overlay on/off:', 'Игровой оверлей вкл/выкл:'),
+    'Internet / Ping': ('Internet / ping', 'Интернет / пинг'),
+    'Jitter': ('Jitter', 'Джиттер'),
+    'Klick ins Feld und drück die Tastenkombination. Leer lassen = kein Hotkey. Die Hotkeys funktionieren auch im Spiel.': ('Click into the field and press the key combination. Empty = no hotkey. Hotkeys also work in game.', 'Щёлкните в поле и нажмите сочетание клавиш. Пусто = без клавиши. Работает и в игре.'),
+    'Läuft … (ca. %d s)': ('Running … (about %d s)', 'Выполняется … (около %d с)'),
+    'Misst je Ziel 20× Ping, Paketverlust und Jitter. Fortnite, VALORANT, Apex und viele andere Spiele laufen in diesen AWS-Rechenzentren. Die Spielserver selbst antworten nicht auf Ping, darum ist das ein guter Näherungswert. Wenn ICMP blockiert ist, wird der Verbindungsaufbau (TCP) gemessen – der ist etwas höher.': ('Measures ping, packet loss and jitter 20× per target. Fortnite, VALORANT, Apex and many other games run in these AWS data centers. The game servers themselves do not answer pings, so this is a good approximation. If ICMP is blocked, the connection setup (TCP) is measured – slightly higher.', 'Измеряет пинг, потери и джиттер 20 раз для каждой цели. Fortnite, VALORANT, Apex и многие другие игры работают в этих дата-центрах AWS. Сами игровые серверы не отвечают на пинг, поэтому это хорошее приближение. Если ICMP заблокирован, измеряется установка соединения (TCP) – чуть выше.'),
+    'Netzwerk-Check': ('Network check', 'Проверка сети'),
+    'Position (großes Fenster):': ('Position (main window):', 'Положение (главное окно):'),
+    'Profil als Text-Code in die Zwischenablage kopieren (zum Einfügen in Discord, WhatsApp …).': ('Copy the profile as a text code to the clipboard (to paste into Discord, WhatsApp …).', 'Скопировать профиль как текстовый код (для вставки в Discord, WhatsApp …).'),
+    'Profil aus einem Code laden, den dir ein Freund geschickt hat.': ('Load a profile from a code a friend sent you.', 'Загрузить профиль из кода, присланного другом.'),
+    'Profil nicht angewendet: %s': ('Profile not applied: %s', 'Профиль не применён: %s'),
+    'Profil „%s“ für %s angewendet (%d Dateien).': ('Profile "%s" for %s applied (%d files).', 'Профиль «%s» для %s применён (файлов: %d).'),
+    'Profil-Code': ('Profile code', 'Код профиля'),
+    'RivaTuner/Afterburner nicht gestartet': ('RivaTuner/Afterburner not running', 'RivaTuner/Afterburner не запущен'),
+    'Rückgängig': ('Undo', 'Отменить'),
+    'Schaltet Windows-Spielmodus, Höchstleistung, Game-DVR aus, Hintergrund-Apps aus und den TimeTaskTweak-Spielmodus ein. Der vorherige Zustand wird gesichert.': ('Turns on Windows Game Mode, high performance, Game DVR off, background apps off and the TimeTaskTweak game mode. The previous state is backed up.', 'Включает игровой режим Windows, высокую производительность, отключает Game DVR и фоновые приложения, включает игровой режим TimeTaskTweak. Прежнее состояние сохраняется.'),
+    'Sensitivity-Umrechner': ('Sensitivity converter', 'Конвертер чувствительности'),
+    'Setting-Locker-Profil %d:': ('Setting Locker profile %d:', 'Профиль Setting Locker %d:'),
+    'Spiel: %s · Einbrüche: %d': ('Game: %s · drops: %d', 'Игра: %s · просадки: %d'),
+    'Spielmodus ein/aus:': ('Game mode on/off:', 'Игровой режим вкл/выкл:'),
+    'Spielmodus: %s': ('Game mode: %s', 'Игровой режим: %s'),
+    'Standard': ('Default', 'По умолчанию'),
+    'Standard (FPS, Ping, Maus)': ('Standard (FPS, ping, mouse)', 'Стандартный (FPS, пинг, мышь)'),
+    'Stattdessen Ingame-Overlay einblenden': ('Show the in-game overlay instead', 'Вместо него показывать игровой оверлей'),
+    'Stellt den Zustand von vor dem Klick auf Gaming-Einstellungen wieder her.': ('Restores the state from before clicking Gaming settings.', 'Восстанавливает состояние до нажатия «Игровые настройки».'),
+    'Temperatur': ('Temperature', 'Температура'),
+    'Temperatur-Warnung: %s': ('Temperature warning: %s', 'Предупреждение о температуре: %s'),
+    'Temperatur:': ('Temperature:', 'Температура:'),
+    'Temperaturen kommen aus MSI Afterburner. Ohne Afterburner wird bei NVIDIA-Karten die GPU-Temperatur über den Treiber gelesen.': ('Temperatures come from MSI Afterburner. Without Afterburner, the GPU temperature of NVIDIA cards is read from the driver.', 'Температуры берутся из MSI Afterburner. Без Afterburner температура видеокарт NVIDIA читается из драйвера.'),
+    'Test starten': ('Start test', 'Начать тест'),
+    'Umfang:': ('Content:', 'Объём:'),
+    'Umgerechnet wird die Hüftfeuer-Empfindlichkeit (ohne Zielen/Scope), bei gleicher DPI. Fortnite: Wert des Sensitivity-Sliders in %. Rainbow Six Siege: mit Standard-Multiplikator 0,02.': ('Converts hip-fire sensitivity (no aiming/scope) at the same DPI. Fortnite: value of the sensitivity slider in %. Rainbow Six Siege: with default multiplier 0.02.', 'Пересчитывается чувствительность от бедра (без прицела) при том же DPI. Fortnite: значение ползунка в %. Rainbow Six Siege: со стандартным множителем 0,02.'),
+    'Verlust': ('Loss', 'Потери'),
+    'Von Spiel:': ('From game:', 'Из игры:'),
+    'Vorheriger Zustand wiederhergestellt (%d geändert).': ('Previous state restored (%d changed).', 'Прежнее состояние восстановлено (изменено: %d).'),
+    'Warnungen': ('Warnings', 'Предупреждения'),
+    'Werkzeuge: Latenz-Verlauf, Netzwerk-Check, Sensitivity-Umrechner': ('Tools: latency history, network check, sensitivity converter', 'Инструменты: история задержек, проверка сети, конвертер чувствительности'),
+    'Ziel': ('Target', 'Цель'),
+    'Zu heiß! Lüftung/Staub prüfen oder Grafik runterdrehen.': ('Too hot! Check airflow/dust or lower the graphics.', 'Слишком горячо! Проверьте охлаждение/пыль или снизьте графику.'),
+    'cm pro 360°:': ('cm per 360°:', 'см на 360°:'),
+    'frei (wo du es hinziehst)': ('free (where you drag it)', 'свободно (куда перетащите)'),
+    'gut': ('good', 'хорошо'),
+    'kein Spiel erkannt': ('no game detected', 'игра не обнаружена'),
+    'keine Daten (MSI Afterburner starten)': ('no data (start MSI Afterburner)', 'нет данных (запустите MSI Afterburner)'),
+    'nicht erreichbar': ('unreachable', 'недоступно'),
+    'oben links': ('top left', 'сверху слева'),
+    'oben rechts': ('top right', 'сверху справа'),
+    'ok': ('ok', 'нормально'),
+    'schlecht': ('bad', 'плохо'),
+    'unten links': ('bottom left', 'снизу слева'),
+    'unten rechts': ('bottom right', 'снизу справа'),
+    '– kein Profil –': ('– no profile –', '– без профиля –'),
+    'Hintergrund-Apps aus': ('Background apps off', 'Фоновые приложения выкл.'),
+    'Store-Apps dürfen nicht im Hintergrund laufen (Windows-Einstellung)': ('Store apps may not run in the background (Windows setting)', 'Приложениям Store запрещено работать в фоне (настройка Windows)'),
+    'Fortnite (Slider in %)': ('Fortnite (slider in %)', 'Fortnite (ползунок в %)'),
+    'Rainbow Six Siege (Multiplikator 0,02)': ('Rainbow Six Siege (multiplier 0.02)', 'Rainbow Six Siege (множитель 0,02)'),
+})
 
 def tr(text):
     """Übersetzt einen deutschen Text in die gewählte Sprache (Fallback: Deutsch)."""
@@ -3283,17 +3387,665 @@ def tweak_backup_load(path):
     return data
 
 # ---------------------------------------------------------------------------
+# V6.5: FPS + 1%-Lows (RTSS), Temperatur-Warnung, Hotkeys, Sens-Umrechner, Netzwerk-Check,
+#       Gaming-Einstellungen mit einem Klick, Overlay-Design, Profile per Code teilen
+# ---------------------------------------------------------------------------
+import base64
+
+
+class RtssReader:
+    """Liest die Bildrate des Spiels im Vordergrund aus RivaTuner Statistics Server (kommt mit MSI Afterburner).
+    Nur lesend. read() -> (exe-Name, pid, FPS, Frametime in ms, Zeitstempel) oder None."""
+    NAME = "RTSSSharedMemoryV2"
+    SIGNATURE = 0x52545353          # "RTSS"
+    FILE_MAP_READ = 0x0004
+
+    def __init__(self):
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._open = k32.OpenFileMappingW
+        self._open.restype = wt.HANDLE
+        self._open.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
+        self._mapv = k32.MapViewOfFile
+        self._mapv.restype = ctypes.c_void_p
+        self._mapv.argtypes = [wt.HANDLE, wt.DWORD, wt.DWORD, wt.DWORD, ctypes.c_size_t]
+        self._unmap = k32.UnmapViewOfFile
+        self._unmap.argtypes = [ctypes.c_void_p]
+        self._close = k32.CloseHandle
+        self._close.argtypes = [wt.HANDLE]
+        self._h = None
+        self._base = None
+        self._retry = 0.0
+
+    def close(self):
+        if self._base:
+            self._unmap(self._base)
+        if self._h:
+            self._close(self._h)
+        self._h = self._base = None
+
+    def _ensure(self):
+        if self._base:
+            return True
+        if time.monotonic() < self._retry:
+            return False
+        self._retry = time.monotonic() + 2.0
+        h = self._open(self.FILE_MAP_READ, False, self.NAME)
+        if not h:
+            return False
+        base = self._mapv(h, self.FILE_MAP_READ, 0, 0, 0)
+        if not base:
+            self._close(h)
+            return False
+        self._h, self._base = h, base
+        return True
+
+    def read(self):
+        if not self._ensure():
+            return None
+        hdr = ctypes.string_at(self._base, 72)
+        sig, ver, esize, aoff, asize = struct.unpack_from("<5I", hdr)
+        if sig != self.SIGNATURE or ver < 0x00020000 or not (284 <= esize < 1 << 20) or not (0 < asize <= 1024):
+            self.close()                 # RTSS beendet oder neu gestartet -> später neu öffnen
+            return None
+        idx = None
+        if ver >= 0x00020010:
+            fg, fgpid = struct.unpack_from("<2I", hdr, 64)
+            if fg < asize and fgpid:
+                idx = fg
+        cands = [idx] if idx is not None else range(asize)
+        best = None
+        for i in cands:
+            raw = ctypes.string_at(self._base + aoff + i * esize, 284)
+            pid, = struct.unpack_from("<I", raw, 0)
+            if not pid:
+                continue
+            t0, t1, frames, ft = struct.unpack_from("<4I", raw, 268)
+            if t1 <= t0 or not frames:
+                continue
+            if best is None or t1 > best[0]:
+                name = raw[4:264].split(b"\0", 1)[0].decode("latin-1")
+                best = (t1, re.split(r"[\\/]", name)[-1], pid, 1000.0 * frames / (t1 - t0), ft / 1000.0)
+        return best[1:] + (best[0],) if best else None
+
+
+FPS_WINDOW = 60.0           # 1%-Lows über die letzten 60 Sekunden
+
+
+class FpsMonitor:
+    """Tastet die Frametime des Vordergrund-Spiels 50x pro Sekunde ab und berechnet FPS, Ø und 1%-Low.
+    Ein Einbruch wird gemeldet, wenn die Bildrate unter 60 % des Durchschnitts fällt."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.samples = deque()      # (zeit, frametime ms)
+        self.fps_hist = deque()     # (zeit, fps)
+        self.app = None
+        self.cur_fps = None
+        self.last_ok = 0.0
+        self.drop_until = 0.0
+        self.drops = 0
+        self._last_key = None
+        self._stop = threading.Event()
+        self.available = False      # RTSS läuft
+
+    def start(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+
+    def _loop(self):
+        try:
+            rd = RtssReader()
+        except Exception:
+            return
+        while not self._stop.wait(0.02):
+            try:
+                r = rd.read()
+            except Exception:
+                r = None
+            now = time.monotonic()
+            with self.lock:
+                self.available = rd._base is not None
+                if not r:
+                    if now - self.last_ok > 3:
+                        self._reset_locked()
+                    continue
+                name, pid, fps, ft, t1 = r
+                key = (pid, t1)
+                if self.app and self.app[1] != pid:
+                    self._reset_locked()
+                self.app = (name, pid)
+                if key != self._last_key:            # RTSS aktualisiert die Bildrate ca. 1x pro Sekunde
+                    self._last_key = key
+                    self.fps_hist.append((now, fps))
+                    self.cur_fps = fps
+                    self.last_ok = now
+                    avg = self._avg_locked()
+                    if avg and avg > 30 and fps < 0.6 * avg and len(self.fps_hist) > 5:
+                        if now > self.drop_until:
+                            self.drops += 1
+                        self.drop_until = now + 3.0
+                elif now - self.last_ok > 3:
+                    self._reset_locked()             # Spiel pausiert/geschlossen
+                    continue
+                if 0 < ft < 1000:
+                    self.samples.append((now, ft))
+                while self.samples and now - self.samples[0][0] > FPS_WINDOW:
+                    self.samples.popleft()
+                while self.fps_hist and now - self.fps_hist[0][0] > FPS_WINDOW:
+                    self.fps_hist.popleft()
+
+    def _reset_locked(self):
+        self.samples.clear()
+        self.fps_hist.clear()
+        self.app = None
+        self.cur_fps = None
+        self._last_key = None
+
+    def _avg_locked(self):
+        if not self.fps_hist:
+            return None
+        return sum(f for _t, f in self.fps_hist) / len(self.fps_hist)
+
+    def stats(self):
+        """None, wenn kein Spiel erkannt; sonst dict(app, fps, avg, low1, drop, drops)."""
+        with self.lock:
+            if not self.app or self.cur_fps is None:
+                return None
+            fts = sorted(ft for _t, ft in self.samples)
+            low1 = None
+            if len(fts) >= 100:
+                p99 = fts[min(len(fts) - 1, int(len(fts) * 0.99))]
+                low1 = 1000.0 / p99 if p99 > 0 else None
+            return {"app": self.app[0], "fps": self.cur_fps, "avg": self._avg_locked(), "low1": low1,
+                    "drop": time.monotonic() < self.drop_until, "drops": self.drops}
+
+
+FPS_MON = None
+
+
+# --- Temperatur-Warnung ---
+def temp_limits():
+    def num(name, d):
+        try:
+            return float(_ttt_get(name, str(d)))
+        except ValueError:
+            return float(d)
+    return {"on": _ttt_get("TempWarn", "1") == "1", "gpu": num("TempGpu", 85), "cpu": num("TempCpu", 90)}
+
+
+def _nvsmi_temp():
+    exe = shutil.which("nvidia-smi") or r"C:\Windows\System32\nvidia-smi.exe"
+    if not os.path.exists(exe):
+        return None
+    try:
+        out = subprocess.run([exe, "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=5, creationflags=CREATE_NO_WINDOW).stdout
+        vals = [float(x) for x in out.split() if x.strip().replace(".", "", 1).isdigit()]
+        return max(vals) if vals else None
+    except Exception:
+        return None
+
+
+class TempMonitor:
+    """GPU-/CPU-Temperatur alle 3 s: aus MSI Afterburner, sonst GPU-Temperatur über nvidia-smi (NVIDIA)."""
+
+    def __init__(self):
+        self.gpu = self.cpu = None
+        self.source = ""
+        self._stop = threading.Event()
+
+    def start(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+
+    def _loop(self):
+        try:
+            ab = AfterburnerReader()
+        except Exception:
+            ab = None
+        nv_ok = True
+        while True:
+            gpu = cpu = None
+            src = ""
+            try:
+                vals = ab.read() if ab else None
+            except Exception:
+                vals = None
+            if vals:
+                def first(*names):
+                    for nm in names:
+                        per = vals.get(nm)
+                        if per:
+                            return max(v for v, _u in per.values())
+                    return None
+                gpu = first("gpu temperature")
+                cpu = first("cpu temperature")
+                src = "Afterburner"
+            if gpu is None and nv_ok:
+                gpu = _nvsmi_temp()
+                if gpu is None:
+                    nv_ok = False        # kein NVIDIA -> nicht weiter probieren
+                else:
+                    src = src or "nvidia-smi"
+            self.gpu, self.cpu, self.source = gpu, cpu, src
+            if self._stop.wait(3):
+                break
+
+    def warnings(self):
+        lim = temp_limits()
+        if not lim["on"]:
+            return []
+        w = []
+        if self.gpu is not None and self.gpu >= lim["gpu"]:
+            w.append(("GPU", self.gpu, lim["gpu"]))
+        if self.cpu is not None and self.cpu >= lim["cpu"]:
+            w.append(("CPU", self.cpu, lim["cpu"]))
+        return w
+
+
+TEMP_MON = None
+
+
+# --- Hotkeys (systemweit über RegisterHotKey) ---
+MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x8, 0x4000
+_VK_NAMES = {"F%d" % i: 0x6F + i for i in range(1, 25)}
+_VK_NAMES.update({"Space": 0x20, "Home": 0x24, "End": 0x23, "PgUp": 0x21, "PgDown": 0x22, "Ins": 0x2D,
+                  "Del": 0x2E, "Insert": 0x2D, "Delete": 0x2E, "PageUp": 0x21, "PageDown": 0x22,
+                  "Pause": 0x13, "ScrollLock": 0x91, "Up": 0x26, "Down": 0x28, "Left": 0x25, "Right": 0x27})
+for _c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
+    _VK_NAMES[_c] = ord(_c)
+for _i in range(10):
+    _VK_NAMES["Num%d" % _i] = 0x60 + _i
+
+HK_ACTIONS = ["overlay", "ingame", "gameboost", "profile1", "profile2", "profile3"]
+
+
+def parse_hotkey(s):
+    """'Ctrl+Shift+F10' -> (mods, vk) oder None."""
+    if not s:
+        return None
+    mods, vk = 0, None
+    for part in [p.strip() for p in s.replace(" ", "").split("+") if p.strip()]:
+        lo = part.lower()
+        if lo in ("ctrl", "strg", "control"):
+            mods |= MOD_CONTROL
+        elif lo == "alt":
+            mods |= MOD_ALT
+        elif lo in ("shift", "umschalt"):
+            mods |= MOD_SHIFT
+        elif lo in ("win", "meta"):
+            mods |= MOD_WIN
+        else:
+            vk = _VK_NAMES.get(part.upper() if len(part) == 1 else part) or _VK_NAMES.get(part.capitalize())
+            if vk is None:
+                return None
+    if vk is None:
+        return None
+    return mods, vk
+
+
+def hk_settings():
+    try:
+        d = json.loads(_ttt_get("Hotkeys", "") or "{}")
+    except ValueError:
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    d.setdefault("overlay", "Ctrl+Shift+F10")
+    d.setdefault("ingame", "Ctrl+Shift+F9")
+    d.setdefault("gameboost", "Ctrl+Shift+F11")
+    for i in (1, 2, 3):
+        d.setdefault("profile%d" % i, "")
+        d.setdefault("profile%d_target" % i, "")     # "gid|Profilname"
+    return d
+
+
+def hk_save(d):
+    _ttt_set("Hotkeys", json.dumps(d, ensure_ascii=False))
+
+
+class HotkeyManager:
+    """Registriert die Hotkeys in einem eigenen Thread (mit Nachrichtenschleife). callback(action) läuft in diesem Thread."""
+    WM_HOTKEY, WM_QUIT = 0x0312, 0x0012
+
+    def __init__(self, callback):
+        self.cb = callback
+        self.tid = None
+        self.failed = []
+        self._thread = None
+
+    def start(self):
+        self.stop()
+        ready = threading.Event()
+        self._thread = threading.Thread(target=self._run, args=(ready,), daemon=True)
+        self._thread.start()
+        ready.wait(2)
+
+    def stop(self):
+        if self.tid:
+            ctypes.windll.user32.PostThreadMessageW(self.tid, self.WM_QUIT, 0, 0)
+            if self._thread:
+                self._thread.join(1)
+        self.tid = None
+
+    def _run(self, ready):
+        u32 = ctypes.windll.user32
+        self.tid = ctypes.windll.kernel32.GetCurrentThreadId()
+        msg = wt.MSG()
+        u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)     # Nachrichtenschlange anlegen
+        s = hk_settings()
+        ids = {}
+        self.failed = []
+        for n, action in enumerate(HK_ACTIONS, 1):
+            hk = parse_hotkey(s.get(action, ""))
+            if not hk:
+                continue
+            if action.startswith("profile") and not s.get(action + "_target"):
+                continue
+            if u32.RegisterHotKey(None, n, hk[0] | MOD_NOREPEAT, hk[1]):
+                ids[n] = action
+            else:
+                self.failed.append(s.get(action))
+        ready.set()
+        try:
+            while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                if msg.message == self.WM_HOTKEY and msg.wParam in ids:
+                    try:
+                        self.cb(ids[msg.wParam])
+                    except Exception:
+                        pass
+        finally:
+            for n in ids:
+                u32.UnregisterHotKey(None, n)
+
+
+# --- Sensitivity-Umrechner ---
+# Grad pro Maus-Count bei Empfindlichkeit 1 (Hüftfeuer, Standard-Einstellungen)
+SENS_GAMES = [
+    ("cs2", "Counter-Strike 2", 0.022),
+    ("valorant", "VALORANT", 0.07),
+    ("fortnite", "Fortnite (Slider in %)", 0.005555),
+    ("apex", "Apex Legends", 0.022),
+    ("overwatch", "Overwatch 2", 0.0066),
+    ("cod", "Call of Duty / Warzone", 0.0066),
+    ("r6", "Rainbow Six Siege (Multiplikator 0,02)", 0.00573),
+]
+
+
+def sens_convert(src_gid, sens, dst_gid):
+    yaw = {g: y for g, _n, y in SENS_GAMES}
+    return sens * yaw[src_gid] / yaw[dst_gid]
+
+
+def cm_per_360(gid, sens, dpi):
+    yaw = {g: y for g, _n, y in SENS_GAMES}[gid]
+    if sens <= 0 or dpi <= 0:
+        return None
+    return 360.0 / (yaw * sens * dpi) * 2.54
+
+
+# --- Netzwerk-Check ---
+# Fortnite, VALORANT, Apex und viele andere Spiele laufen auf Servern in AWS-Rechenzentren.
+# Die Spielserver selbst antworten nicht auf Ping, deshalb messen wir zu den Rechenzentren in derselben Region.
+NET_TARGETS = [
+    ("AWS Frankfurt", "dynamodb.eu-central-1.amazonaws.com"),
+    ("AWS Paris", "dynamodb.eu-west-3.amazonaws.com"),
+    ("AWS London", "dynamodb.eu-west-2.amazonaws.com"),
+    ("AWS Irland", "dynamodb.eu-west-1.amazonaws.com"),
+    ("AWS Stockholm", "dynamodb.eu-north-1.amazonaws.com"),
+    ("AWS Virginia (USA)", "dynamodb.us-east-1.amazonaws.com"),
+    ("Cloudflare", "1.1.1.1"),
+    ("Google DNS", "8.8.8.8"),
+]
+
+
+def net_custom_targets():
+    out = []
+    for line in (_ttt_get("NetTargets", "") or "").split("|"):
+        if line.strip():
+            out.append((line.strip(), line.strip()))
+    return out
+
+
+def net_check_target(host, count=20, icmp=None, stop=None):
+    """Misst count-mal: ICMP-Ping, bei Blockade TCP-Verbindungsaufbau (Port 443). -> dict"""
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        v4 = [i[4][0] for i in infos if i[0] == socket.AF_INET]
+        ip, v6 = (v4[0], False) if v4 else (infos[0][4][0], True)
+    except (OSError, IndexError):
+        return {"host": host, "error": tr("Host nicht gefunden")}
+    method = "ICMP"
+    res = []
+    for n in range(count):
+        if stop is not None and stop.is_set():
+            break
+        rtt = None
+        if method == "ICMP" and not v6 and icmp is not None:
+            try:
+                rtt = icmp.ping(ip)
+            except Exception:
+                rtt = None
+            if rtt is None and n < 3 and not any(r is not None for r in res):
+                if n == 2:
+                    method, res = "TCP", []      # ICMP wird blockiert -> TCP
+                else:
+                    res.append(None)
+                    continue
+        if method == "TCP" or v6 or icmp is None:
+            method = "TCP"
+            rtt = tcp_ping(ip, 443, v6)
+        res.append(rtt)
+        time.sleep(0.2)
+    ok = [r for r in res if r is not None]
+    d = {"host": host, "ip": ip, "method": method, "n": len(res),
+         "loss": 100.0 * (len(res) - len(ok)) / len(res) if res else 100.0}
+    if ok:
+        d["avg"] = sum(ok) / len(ok)
+        d["min"] = min(ok)
+        d["max"] = max(ok)
+        diffs = [abs(a - b) for a, b in zip(ok, ok[1:])]
+        d["jitter"] = sum(diffs) / len(diffs) if diffs else 0.0
+    return d
+
+
+def net_rating(d):
+    """Ampel: (Farbe, Text)"""
+    if d.get("error") or "avg" not in d:
+        return "#e5484d", tr("nicht erreichbar")
+    if d["loss"] >= 5 or d["avg"] > 100 or d["jitter"] > 20:
+        return "#e5484d", tr("schlecht")
+    if d["loss"] > 0 or d["avg"] > 50 or d["jitter"] > 8:
+        return "#f5a524", tr("ok")
+    return "#2ecc71", tr("gut")
+
+
+# --- Gaming-Einstellungen mit einem Klick ---
+_BGAPPS = r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications"
+TWEAKS.insert(next(i for i, t in enumerate(TWEAKS) if t.tid == "power") + 1,
+              RegTweak("bg_apps", "Hintergrund-Apps aus", "Store-Apps dürfen nicht im Hintergrund laufen (Windows-Einstellung)",
+                       G_WIN, entries=[
+                           ("HKCU", _BGAPPS, "GlobalUserDisabled", DW, 1, None),
+                           ("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Search", "BackgroundAppGlobalToggle", DW, 0, None)]))
+GAMING_PRESET = ["game_mode", "game_dvr", "power", "bg_apps", "game_boost"]
+PRESET_FILE = "_Vor Gaming-Einstellungen.json"
+
+
+def gaming_preset_apply(progress=None):
+    """Sichert den aktuellen Zustand und schaltet die Gaming-Einstellungen ein. -> [(titel, ok, msg)]"""
+    os.makedirs(TB_DIR, exist_ok=True)
+    tweak_backup_save(os.path.join(TB_DIR, PRESET_FILE))
+    out = []
+    states = get_states()
+    for tw in TWEAKS:
+        if tw.tid in GAMING_PRESET and not tw.unavailable_reason() and states.get(tw.tid) is False:
+            ok, msg = set_tweak(tw, True)
+            out.append((tw, ok, msg))
+            if progress:
+                progress(tw, ok, msg)
+    return out
+
+
+def gaming_preset_undo(progress=None):
+    path = os.path.join(TB_DIR, PRESET_FILE)
+    if not os.path.exists(path):
+        raise OSError(tr("Es gibt nichts rückgängig zu machen."))
+    want = tweak_backup_load(path)["states"]
+    cur = get_states()
+    out = []
+    for tw in TWEAKS:
+        if tw.tid in GAMING_PRESET and want.get(tw.tid) is False and cur.get(tw.tid) and not tw.unavailable_reason():
+            ok, msg = set_tweak(tw, False)
+            out.append((tw, ok, msg))
+            if progress:
+                progress(tw, ok, msg)
+    os.remove(path)
+    return out
+
+
+# --- Overlay-Design ---
+DESIGN_DEFAULT = {"hide_on_game": True, "mini_on": True, "mini_corner": "tl", "mini_mode": "standard",
+                  "pos": "tr", "x": None, "y": None, "scale": 100, "alpha": 228,
+                  "accent": "#7fb2ff", "value": "#ffffff", "label": "#8a93a6",
+                  "rows": {"mouse": True, "key": True, "gpu": True, "fps": True, "temp": True, "ab": True, "net": True}}
+
+
+def design_get():
+    d = json.loads(json.dumps(DESIGN_DEFAULT))
+    try:
+        user = json.loads(_ttt_get("Design", "") or "{}")
+    except ValueError:
+        user = {}
+    if isinstance(user, dict):
+        rows = user.pop("rows", None)
+        d.update({k: v for k, v in user.items() if k in d})
+        if isinstance(rows, dict):
+            d["rows"].update({k: bool(v) for k, v in rows.items() if k in d["rows"]})
+    if d["mini_corner"] not in ("tl", "tr", "bl", "br"):
+        d["mini_corner"] = "tl"
+    if d["mini_mode"] not in ("standard", "extended"):
+        d["mini_mode"] = "standard"
+    d["scale"] = max(70, min(160, int(d.get("scale") or 100)))
+    d["alpha"] = max(80, min(255, int(d.get("alpha") or 228)))
+    for k in ("accent", "value", "label"):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(d.get(k))):
+            d[k] = DESIGN_DEFAULT[k]
+    return d
+
+
+def design_save(d):
+    _ttt_set("Design", json.dumps(d))
+
+
+# --- Setting-Locker-Profile als Text-Code teilen (ohne Server) ---
+SHARE_PREFIX = "TTT1:"
+SHARE_MAX = 300 * 1024          # größere Profile (z. B. komplette CS2-Ordner) nur als Datei
+
+
+def sl_share_code(gid, name):
+    fd, tmp = tempfile.mkstemp(suffix=".tttprofile")
+    os.close(fd)
+    try:
+        sl_export(gid, name, tmp)
+        with open(tmp, "rb") as f:
+            data = f.read()
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    code = SHARE_PREFIX + base64.b64encode(data).decode("ascii")
+    if len(code) > SHARE_MAX:
+        raise OSError(tr("Das Profil ist zu groß für einen Code (%d KB). Nutze „Exportieren …“ und schicke die Datei.")
+                      % (len(code) // 1024))
+    return code
+
+
+def sl_import_code(text):
+    text = "".join((text or "").split())
+    if not text.startswith(SHARE_PREFIX):
+        raise OSError(tr("Das ist kein TimeTaskTweak-Code (er beginnt mit TTT1:)."))
+    if len(text) > SHARE_MAX + 16:
+        raise OSError(tr("Der Code ist zu groß."))
+    try:
+        data = base64.b64decode(text[len(SHARE_PREFIX):], validate=True)
+    except Exception:
+        raise OSError(tr("Der Code ist beschädigt oder unvollständig."))
+    fd, tmp = tempfile.mkstemp(suffix=".tttprofile")
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    try:
+        return sl_import(tmp)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+
+# --- Spielerkennung für das Ingame-Overlay ---
+_NOT_GAMES = {"chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "explorer.exe", "dwm.exe", "discord.exe",
+              "steamwebhelper.exe", "msiafterburner.exe", "rtss.exe", "obs64.exe", "spotify.exe",
+              "timetasktweak.exe", "python.exe", "pythonw.exe", "wallpaper32.exe", "wallpaper64.exe",
+              "nvidia overlay.exe", "steam.exe", "epicgameslauncher.exe", "battle.net.exe", "riotclientux.exe",
+              "code.exe", "msedgewebview2.exe", "searchhost.exe", "startmenuexperiencehost.exe",
+              "applicationframehost.exe", "textinputhost.exe", "medal.exe", "overwolf.exe"}
+
+
+class GameWatcher:
+    """Prüft alle 4 s, ob ein Spiel läuft (bekannte Spiele-EXE oder ein 3D-Programm, das RTSS gerade misst)."""
+
+    def __init__(self):
+        self.game = None
+        self._stop = threading.Event()
+
+    def start(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+
+    def detect(self):
+        games = game_exes()
+        procs = list_processes()
+        g = next((n for n, _p in procs if n.lower() in games), None)
+        if g is None and FPS_MON is not None:
+            st = FPS_MON.stats()
+            if st and st["app"].lower() not in _NOT_GAMES and st["app"].lower() not in {x.lower() for x in gb_list()}:
+                g = st["app"]
+        return g
+
+    def _loop(self):
+        while True:
+            try:
+                self.game = self.detect()
+            except Exception:
+                pass
+            if self._stop.wait(4):
+                break
+
+
+GAME_WATCH = None
+
+# ---------------------------------------------------------------------------
 # GUI (PySide6)
 # ---------------------------------------------------------------------------
 from PySide6.QtCore import (Qt, QTimer, QObject, Signal, QPropertyAnimation, QEasingCurve,
                             QVariantAnimation, QParallelAnimationGroup, QSequentialAnimationGroup,
                             QPauseAnimation, QRect, QRectF, QPointF, Property)
 from PySide6.QtGui import (QPainter, QColor, QFont, QFontMetrics, QGuiApplication, QPen, QBrush,
-                           QLinearGradient, QIcon, QPixmap, QAction)
+                           QLinearGradient, QIcon, QPixmap, QAction, QKeySequence)
 from PySide6.QtWidgets import (QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
                                QPlainTextEdit, QAbstractButton, QScrollArea, QFrame, QComboBox, QLineEdit,
                                QSystemTrayIcon, QMenu, QDialog, QCheckBox, QFileDialog,
-                               QListWidget, QListWidgetItem)
+                               QListWidget, QListWidgetItem, QTabWidget, QFormLayout, QSpinBox,
+                               QDoubleSpinBox, QGridLayout, QColorDialog, QKeySequenceEdit, QTableWidget,
+                               QTableWidgetItem)
 
 BTN_CSS = """
 QPushButton { background: rgba(255,255,255,0.10); color: #e8ecf4; border: 1px solid rgba(255,255,255,0.14);
@@ -3521,6 +4273,11 @@ class Bridge(QObject):
     states = Signal(dict)
     toggle_done = Signal(str, bool, bool, str)
     bulk_done = Signal()
+    hotkey = Signal(str)
+    info = Signal(str)
+
+
+_DCOL = {"label": "#8a93a6", "value": "#ffffff", "accent": "#7fb2ff"}
 
 
 class Overlay(RoundedWidget):
@@ -3543,6 +4300,20 @@ class Overlay(RoundedWidget):
         self.setStyleSheet(BTN_CSS)
         self.history = deque(maxlen=3600)   # (Zeit, Maus ms, Tastatur ms, Ping ms) – 1 Wert pro Sekunde, 60 min
         self._hist_tick = 0
+        self.design = design_get()
+        self.live = {}
+        self.mini = MiniOverlay(self)
+        self.mini_user = True        # per Hotkey ein-/ausgeschaltet
+        self.mini_force = False      # per Hotkey ohne Spiel eingeblendet
+        self._auto_hidden = False
+        self._game = None
+        self._game_tick = 0
+        self._ft_tick = 0
+        self._temp_warned = 0.0
+        self._game_hint_shown = False
+        self.hotkeys = None
+        self.bridge.hotkey.connect(self._on_hotkey)
+        self.bridge.info.connect(self._info)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 12, 16, 12)
@@ -3551,6 +4322,7 @@ class Overlay(RoundedWidget):
         head = QHBoxLayout()
         t = QLabel("TimeTaskTweak")
         t.setStyleSheet("color:#e8ecf4; font: 600 13px 'Segoe UI';")
+        self.lbl_title = t
         self.btn_tweaks = QPushButton("Tweaks ▾")
         self.btn_tweaks.clicked.connect(self.toggle_panel)
         btn_upd = QPushButton("⟳")
@@ -3563,12 +4335,21 @@ class Overlay(RoundedWidget):
         btn_close.clicked.connect(self.hide_to_tray)
         head.addWidget(t)
         head.addStretch(1)
-        btn_hist = QPushButton("📈")
-        btn_hist.setFixedWidth(34)
-        btn_hist.setToolTip(tr("Latenz-Verlauf (Maus, Tastatur, Ping) als Diagramm"))
-        btn_hist.clicked.connect(lambda: HistoryDialog(self).show())
+        btn_tools = QPushButton("🧰")
+        btn_tools.setFixedWidth(34)
+        btn_tools.setToolTip(tr("Werkzeuge: Latenz-Verlauf, Netzwerk-Check, Sensitivity-Umrechner"))
+        self.tools_menu = QMenu(self)
+        self.tools_menu.addAction("📈 " + tr("Latenz-Verlauf"), lambda: HistoryDialog(self).show())
+        self.tools_menu.addAction("🌐 " + tr("Netzwerk-Check"), lambda: NetCheckDialog(self).show())
+        self.tools_menu.addAction("🎯 " + tr("Sensitivity-Umrechner"), lambda: SensDialog(self).show())
+        btn_tools.clicked.connect(lambda: self.tools_menu.exec(btn_tools.mapToGlobal(btn_tools.rect().bottomLeft())))
+        btn_set = QPushButton("⚙")
+        btn_set.setFixedWidth(34)
+        btn_set.setToolTip(tr("Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen"))
+        btn_set.clicked.connect(lambda: SettingsDialog(self).exec())
         head.addWidget(self.btn_tweaks)
-        head.addWidget(btn_hist)
+        head.addWidget(btn_tools)
+        head.addWidget(btn_set)
         head.addWidget(btn_upd)
         head.addWidget(btn_close)
         lay.addLayout(head)
@@ -3581,6 +4362,14 @@ class Overlay(RoundedWidget):
         self.lbl_mouse.setToolTip(tr("Zeit zwischen Maus-Bewegungsberichten (Median) ≈ Polling-Intervall."))
         for w in (self.lbl_mouse, self.lbl_key, self.lbl_gpu):
             lay.addWidget(w)
+        self.lbl_fps = self._value_label()
+        self.lbl_fps.setToolTip(tr("Bildrate des Spiels im Vordergrund aus RivaTuner Statistics Server (kommt mit MSI Afterburner).\n"
+                                   "1% Low = so niedrig sind die FPS in den schlechtesten 1 % der Zeit (letzte 60 s, aus Stichproben).\n"
+                                   "Ein Einbruch wird gemeldet, wenn die FPS unter 60 % des Durchschnitts fallen."))
+        self.lbl_temp = self._value_label()
+        self.lbl_temp.setToolTip(tr("GPU-/CPU-Temperatur. Grenzen einstellbar unter ⚙ › Warnungen."))
+        lay.addWidget(self.lbl_fps)
+        lay.addWidget(self.lbl_temp)
 
         # --- MSI Afterburner (Werte aus dem Afterburner-Shared-Memory) ---
         self.ab = AfterburnerReader()
@@ -3653,6 +4442,17 @@ class Overlay(RoundedWidget):
         brow.addWidget(b_bk)
         brow.addWidget(b_rs)
         pl.addLayout(brow)
+        grow = QHBoxLayout()
+        self.btn_gaming = QPushButton("🎮 " + tr("Gaming-Einstellungen (1 Klick)"))
+        self.btn_gaming.setToolTip(tr("Schaltet Windows-Spielmodus, Höchstleistung, Game-DVR aus, Hintergrund-Apps aus und den "
+                                      "TimeTaskTweak-Spielmodus ein. Der vorherige Zustand wird gesichert."))
+        self.btn_gaming.clicked.connect(self._gaming_on)
+        self.btn_gaming_undo = QPushButton("↶ " + tr("Rückgängig"))
+        self.btn_gaming_undo.setToolTip(tr("Stellt den Zustand von vor dem Klick auf Gaming-Einstellungen wieder her."))
+        self.btn_gaming_undo.clicked.connect(self._gaming_undo)
+        grow.addWidget(self.btn_gaming, 1)
+        grow.addWidget(self.btn_gaming_undo)
+        pl.addLayout(grow)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -3718,6 +4518,7 @@ class Overlay(RoundedWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(100)
+        self.apply_design()
 
     @staticmethod
     def _legend(text):
@@ -3799,10 +4600,10 @@ class Overlay(RoundedWidget):
 
     @staticmethod
     def _row(caption, value, extra=""):
-        s = ("<span style='color:#8a93a6'>%s</span>&nbsp;&nbsp;"
-             "<span style='color:#ffffff; font-weight:600'>%s</span>" % (caption, value))
+        s = ("<span style='color:%s'>%s</span>&nbsp;&nbsp;"
+             "<span style='color:%s; font-weight:600'>%s</span>" % (_DCOL["label"], caption, _DCOL["value"], value))
         if extra:
-            s += "&nbsp;<span style='color:#8a93a6'>%s</span>" % extra
+            s += "&nbsp;<span style='color:%s'>%s</span>" % (_DCOL["label"], extra)
         return s
 
     # --- Messwerte ---
@@ -3841,8 +4642,16 @@ class Overlay(RoundedWidget):
             val, extra = "–", ""
         self.lbl_gpu.setText(self._row("GPU:", val, extra) +
                              "<br><span style='color:#6b7385; font-size:11px'>%s</span>" % self.gpu_name)
+        self.live["mouse"] = m if (m and not self.monitor.error) else None
+        self.live["key"] = k
         self._refresh_ab()
         self._refresh_net()
+        self._ft_tick = (self._ft_tick + 1) % 5
+        if not self._ft_tick:
+            self._refresh_fps_temp()
+        self._game_tick = (self._game_tick + 1) % 10
+        if not self._game_tick:
+            self._game_check()
         self._hist_tick = (self._hist_tick + 1) % 10
         if not self._hist_tick:
             try:
@@ -3856,7 +4665,7 @@ class Overlay(RoundedWidget):
         self.ab_tick = (self.ab_tick + 1) % 5          # alle 0,5 s reicht
         if self.ab_tick:
             return
-        want = show_afterburner()
+        want = show_afterburner() and self.design["rows"].get("ab", True)
         if want == self.lbl_ab.isHidden():
             self.lbl_ab.setVisible(want)
             QTimer.singleShot(0, self.adjustSize)
@@ -3867,6 +4676,7 @@ class Overlay(RoundedWidget):
         except Exception:
             vals = None
         main, detail = afterburner_text(vals) if vals else ("", "")
+        self.live["ab"] = (main, detail)
         if main or detail:
             txt = (self._row(tr("Afterburner:"), main or "–") +
                    ("<br><span style='color:#6b7385; font-size:11px'>%s</span>" % html.escape(detail)
@@ -3882,6 +4692,7 @@ class Overlay(RoundedWidget):
 
     def _refresh_net(self):
         st = self.net.stats()
+        self.live["net"] = st
         if st is None or (st["status"] == "ok" and not st.get("n")):
             self.lbl_net.setText(self._row(tr("Internet:"), tr("misst …")))
             return
@@ -3901,6 +4712,256 @@ class Overlay(RoundedWidget):
         self.lbl_net.setText(self._row(tr("Internet:"), val, extra) +
                              "<br><span style='color:#6b7385; font-size:11px'>→ %s · %s · %s</span>" %
                              (html.escape(st["target"]), html.escape(st["label"]), st["method"]))
+
+    # --- V6.5: FPS, Temperatur, Spielerkennung, Ingame-Overlay, Design, Hotkeys ---
+    def _refresh_fps_temp(self):
+        dim = _DCOL["label"]
+        st = FPS_MON.stats() if FPS_MON else None
+        warn_drop = _ttt_get("FpsWarn", "1") == "1"
+        self.live["fps"] = st
+        if st:
+            low = ("1%% Low %.0f · " % st["low1"]) if st["low1"] else ""
+            val = "%.0f" % st["fps"]
+            if st["drop"] and warn_drop:
+                val = "<span style='color:#e5484d'>%s ⚠ %s</span>" % (val, tr("Einbruch"))
+            txt = (self._row("FPS:", val, "(%sØ %.0f)" % (low, st["avg"] or st["fps"])) +
+                   "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
+                   html.escape(tr("Spiel: %s · Einbrüche: %d") % (st["app"], st["drops"])))
+        else:
+            why = tr("kein Spiel erkannt") if (FPS_MON and FPS_MON.available) else tr("RivaTuner/Afterburner nicht gestartet")
+            txt = "<span style='color:%s'>FPS:&nbsp;&nbsp;%s</span>" % (dim, why)
+        if txt != self.lbl_fps.text():
+            self.lbl_fps.setText(txt)
+            QTimer.singleShot(0, self.adjustSize)
+        tm = TEMP_MON
+        parts = []
+        warns = tm.warnings() if tm else []
+        hot = {w[0] for w in warns}
+        self.live["temp"] = (tm.gpu if tm else None, tm.cpu if tm else None, warns)
+        for nm, v in (("GPU", tm.gpu if tm else None), ("CPU", tm.cpu if tm else None)):
+            if v is not None:
+                s = "%s %.0f °C" % (nm, v)
+                parts.append("<span style='color:#e5484d'>%s ⚠</span>" % s if nm in hot else s)
+        if parts:
+            txt = self._row(tr("Temperatur:"), " · ".join(parts))
+            if warns:
+                txt += "<br><span style='color:#e5484d; font-size:11px'>%s</span>" % html.escape(tr("Zu heiß! Lüftung/Staub prüfen oder Grafik runterdrehen."))
+        else:
+            txt = "<span style='color:%s'>%s&nbsp;&nbsp;%s</span>" % (dim, tr("Temperatur:"), tr("keine Daten (MSI Afterburner starten)"))
+        if txt != self.lbl_temp.text():
+            self.lbl_temp.setText(txt)
+            QTimer.singleShot(0, self.adjustSize)
+        if warns and time.time() - self._temp_warned > 300 and getattr(self, "tray", None) is not None:
+            self._temp_warned = time.time()
+            self.tray.showMessage("TimeTaskTweak", tr("Temperatur-Warnung: %s") %
+                                  ", ".join("%s %.0f °C (Grenze %.0f)" % w for w in warns), QSystemTrayIcon.Warning, 6000)
+
+    def _game_check(self):
+        game = GAME_WATCH.game if GAME_WATCH else None
+        d = self.design
+        if game and not self._game:
+            if d["hide_on_game"] and self.isVisible():
+                self.hide()
+                self._auto_hidden = True
+                if getattr(self, "tray", None) is not None:
+                    self.tray.update_menu()
+                    if not self._game_hint_shown:
+                        self._game_hint_shown = True
+                        hk = hk_settings()
+                        self.tray.showMessage("TimeTaskTweak", tr("%s erkannt – großes Fenster ausgeblendet. Ingame-Overlay ein/aus: %s") %
+                                              (game, hk.get("ingame") or "–"), QSystemTrayIcon.Information, 4000)
+        elif self._game and not game:
+            if self._auto_hidden:
+                self._auto_hidden = False
+                self.show()
+                if getattr(self, "tray", None) is not None:
+                    self.tray.update_menu()
+        self._game = game
+        self._update_mini()
+
+    def _update_mini(self):
+        want = self.mini_user and ((self._game and self.design["mini_on"]) or self.mini_force)
+        if want and not self.mini.isVisible():
+            self.mini.show()
+        elif not want and self.mini.isVisible():
+            self.mini.hide()
+
+    def mini_html(self, mode):
+        """Inhalt des Ingame-Overlays. Standard: eine Zeile (FPS, Ping, Maus). Erweitert: eine Zeile pro Bereich."""
+        d = self.design
+        rows = d["rows"]
+        lc, vc = d["label"], d["value"]
+        px = round(12 * d["scale"] / 100)
+        ext = mode == "extended"
+        lines = []
+
+        def item(label, value, color=None):
+            return "<span style='color:%s'>%s</span> <b style='color:%s'>%s</b>" % (lc, label, color or vc, value)
+        st = self.live.get("fps")
+        if rows.get("fps", True):
+            if st:
+                drop = st["drop"] and _ttt_get("FpsWarn", "1") == "1"
+                ln = [item("FPS", "%.0f%s" % (st["fps"], " ⚠" if drop else ""), "#e5484d" if drop else None)]
+                if st["low1"]:
+                    ln.append(item("1%", "%.0f" % st["low1"]))
+                if ext and st["avg"]:
+                    ln.append(item("Ø", "%.0f" % st["avg"]))
+            else:
+                ln = [item("FPS", "–")]
+            lines.append(ln)
+        net = self.live.get("net")
+        if rows.get("net", True) and net and net.get("status") == "ok" and net.get("n"):
+            cur = net.get("cur")
+            ln = [item("Ping", "%.0f ms" % cur if cur is not None else "Timeout", "#e5484d" if cur is None else None)]
+            if ext and "avg" in net:
+                ln.append(item(tr("Jitter"), "%.1f" % net["jitter"]))
+                ln.append(item(tr("Verlust"), "%d %%" % round(net["loss"]), "#e5484d" if net["loss"] > 0 else None))
+            lines.append(ln)
+        ln = []
+        m = self.live.get("mouse")
+        if rows.get("mouse", True) and m:
+            ln.append(item(tr("Maus"), "%.2f ms" % m[0]))
+        k = self.live.get("key")
+        if ext and rows.get("key", True) and k:
+            ln.append(item(tr("Tastatur"), "%.1f ms" % k[0]))
+        if ln:
+            lines.append(ln)
+        temp = self.live.get("temp")
+        if rows.get("temp", True) and temp:
+            hot = {w[0] for w in temp[2]}
+            ln = [item(nm, "%.0f °C" % v, "#e5484d" if nm in hot else None)
+                  for nm, v in (("GPU", temp[0]), ("CPU", temp[1])) if v is not None and (ext or nm in hot)]
+            if ln:
+                lines.append(ln)
+        ab = self.live.get("ab")
+        if ext and rows.get("ab", True) and ab and show_afterburner():
+            if ab[0]:
+                lines.append([item("GPU", html.escape(ab[0]))])
+            if ab[1]:
+                lines.append(["<span style='color:%s'>%s</span>" % (lc, html.escape(ab[1]))])
+        sep = "&nbsp;&nbsp;"
+        body = ("<br>" if ext else sep).join(sep.join(ln) for ln in lines)
+        return "<div style=\"font: %dpx 'Segoe UI'\">%s</div>" % (px, body or "TimeTaskTweak")
+
+    def apply_design(self, reposition=False):
+        d = self.design = design_get()
+        _DCOL.update(label=d["label"], value=d["value"], accent=d["accent"])
+        self._alpha = d["alpha"]
+        sc = d["scale"] / 100.0
+        self.setFixedWidth(round(400 * sc))
+        css = "font: %dpx 'Segoe UI';" % round(13 * sc)
+        for lb in (self.lbl_mouse, self.lbl_key, self.lbl_gpu, self.lbl_fps, self.lbl_temp, self.lbl_ab, self.lbl_net):
+            lb.setStyleSheet(css)
+        self.lbl_title.setStyleSheet("color:%s; font: 600 %dpx 'Segoe UI';" % (d["accent"], round(13 * sc)))
+        r = d["rows"]
+        self.lbl_mouse.setVisible(r.get("mouse", True))
+        self.lbl_key.setVisible(r.get("key", True))
+        self.lbl_gpu.setVisible(r.get("gpu", True))
+        self.lbl_fps.setVisible(r.get("fps", True))
+        self.lbl_temp.setVisible(r.get("temp", True))
+        self.lbl_net.setVisible(r.get("net", True))
+        self.cmb_app.setVisible(r.get("net", True))
+        self.lbl_ab.setVisible(show_afterburner() and r.get("ab", True))
+        self.lbl_fps.setText("")
+        self.lbl_temp.setText("")
+        self.update()
+        self.mini.update()
+        self._update_mini()
+        QTimer.singleShot(0, self.adjustSize)
+        if reposition:
+            QTimer.singleShot(50, lambda: self.move(self.design_target().topLeft()))
+
+    def design_target(self):
+        d = self.design
+        self.adjustSize()
+        w, h = self.width(), self.height()
+        geo = QGuiApplication.primaryScreen().availableGeometry()
+        if d["pos"] == "free" and d.get("x") is not None:
+            pt = QPointF(d["x"] + 10, d["y"] + 10).toPoint()
+            if any(sc.availableGeometry().contains(pt) for sc in QGuiApplication.screens()):
+                return QRect(d["x"], d["y"], w, h)
+        c = d["pos"] if d["pos"] in ("tl", "tr", "bl", "br") else "tr"
+        x = geo.left() + 20 if c in ("tl", "bl") else geo.right() - w - 20
+        y = geo.top() + 20 if c in ("tl", "tr") else geo.bottom() - h - 20
+        return QRect(x, y, w, h)
+
+    def restart_hotkeys(self):
+        try:
+            if self.hotkeys is None:
+                self.hotkeys = HotkeyManager(lambda a: self.bridge.hotkey.emit(a))
+            self.hotkeys.start()
+            if self.hotkeys.failed and getattr(self, "tray", None) is not None:
+                self.tray.showMessage("TimeTaskTweak", tr("Hotkey schon von einem anderen Programm belegt: %s") %
+                                      ", ".join(self.hotkeys.failed), QSystemTrayIcon.Warning, 5000)
+        except Exception:
+            pass
+
+    def _info(self, text):
+        if getattr(self, "tray", None) is not None:
+            self.tray.showMessage("TimeTaskTweak", text, QSystemTrayIcon.Information, 3000)
+        self.log.appendPlainText(text)
+
+    def _on_hotkey(self, action):
+        if action == "overlay":
+            self._auto_hidden = False
+            self.toggle_visible()
+        elif action == "ingame":
+            if self.mini.isVisible():
+                self.mini_user = False
+                self.mini_force = False
+            else:
+                self.mini_user = True
+                self.mini_force = not (self._game and self.design["mini_on"])
+            self._update_mini()
+        elif action == "gameboost":
+            tw = next(t for t in TWEAKS if t.tid == "game_boost")
+            want = not gb_enabled()
+
+            def work():
+                ok, msg = set_tweak(tw, want)
+                self.bridge.info.emit(tr("Spielmodus: %s") % (tr("an") if want else tr("aus")))
+                self.bridge.states.emit(get_states())
+            threading.Thread(target=work, daemon=True).start()
+        elif action.startswith("profile"):
+            target = hk_settings().get(action + "_target", "")
+            gid, _, name = target.partition("|")
+            if gid not in SL_GAMES or not name:
+                return
+
+            def work():
+                try:
+                    n = sl_apply(gid, name)
+                    self.bridge.info.emit(tr("Profil „%s“ für %s angewendet (%d Dateien).") % (name, SL_GAMES[gid]["name"], n))
+                except Exception as e:
+                    self.bridge.info.emit(tr("Profil nicht angewendet: %s") % e)
+            threading.Thread(target=work, daemon=True).start()
+
+    def _gaming_on(self):
+        self.btn_gaming.setEnabled(False)
+
+        def work():
+            try:
+                res = gaming_preset_apply(lambda tw, ok, msg: self.bridge.toggle_done.emit(tw.tid, True, ok, msg))
+                self.bridge.info.emit(tr("Gaming-Einstellungen aktiv (%d geändert). Mit „Rückgängig“ zurück.") % len(res))
+            except Exception as e:
+                self.bridge.info.emit(tr("Fehler") + ": " + str(e))
+            self.bridge.states.emit(get_states())
+            self.bridge.bulk_done.emit()
+        threading.Thread(target=work, daemon=True).start()
+
+    def _gaming_undo(self):
+        self.btn_gaming_undo.setEnabled(False)
+
+        def work():
+            try:
+                res = gaming_preset_undo(lambda tw, ok, msg: self.bridge.toggle_done.emit(tw.tid, False, ok, msg))
+                self.bridge.info.emit(tr("Vorheriger Zustand wiederhergestellt (%d geändert).") % len(res))
+            except Exception as e:
+                self.bridge.info.emit(str(e))
+            self.bridge.states.emit(get_states())
+            self.bridge.bulk_done.emit()
+        threading.Thread(target=work, daemon=True).start()
+
 
     def _refresh_apps(self):
         cur = self.cmb_app.currentData() or "internet|1.1.1.1"
@@ -4068,6 +5129,8 @@ class Overlay(RoundedWidget):
     def _bulk_done(self):
         self.btn_all_on.setEnabled(True)
         self.btn_all_off.setEnabled(True)
+        self.btn_gaming.setEnabled(True)
+        self.btn_gaming_undo.setEnabled(True)
 
     def hide_to_tray(self):
         self.hide()
@@ -4099,12 +5162,16 @@ class Overlay(RoundedWidget):
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
             self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self._press_pos = self.pos()
 
     def mouseMoveEvent(self, e):
         if self._drag is not None and e.buttons() & Qt.LeftButton:
             self.move(e.globalPosition().toPoint() - self._drag)
 
     def mouseReleaseEvent(self, _e):
+        if self._drag is not None and self.pos() != getattr(self, "_press_pos", self.pos()):
+            self.design["pos"], self.design["x"], self.design["y"] = "free", self.x(), self.y()
+            design_save(self.design)          # verschoben -> Position merken
         self._drag = None
 
 
@@ -4303,6 +5370,492 @@ class GameBoostDialog(QDialog):
         self.accept()
 
 
+class MiniOverlay(QWidget):
+    """Kleines Ingame-Overlay (wie bei NVIDIA): immer im Vordergrund, klick-durchlässig, nimmt keinen Fokus.
+    Kein Eingriff in das Spiel (keine Injection) – funktioniert über Spielen im Fenster- oder randlosen Vollbildmodus."""
+
+    def __init__(self, overlay):
+        super().__init__()
+        self.ov = overlay
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool |
+                            Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 6, 10, 6)
+        self.lbl = QLabel()
+        self.lbl.setTextFormat(Qt.RichText)
+        lay.addWidget(self.lbl)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.update_content)
+        self._n = 0
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.timer.start(500)
+        self.update_content()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.timer.stop()
+
+    def paintEvent(self, _e):
+        d = self.ov.design
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setBrush(QColor(10, 12, 18, min(230, d["alpha"])))
+        p.setPen(Qt.NoPen)
+        p.drawRoundedRect(self.rect(), 8, 8)
+
+    def update_content(self):
+        d = self.ov.design
+        txt = self.ov.mini_html(d["mini_mode"])
+        if txt != self.lbl.text():
+            self.lbl.setText(txt)
+            self.adjustSize()
+        self.place()
+        self._n = (self._n + 1) % 4
+        if not self._n:
+            try:      # über Spielen im randlosen Vollbild im Vordergrund bleiben
+                ctypes.windll.user32.SetWindowPos(int(self.winId()), -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+            except Exception:
+                pass
+
+    def place(self):
+        geo = QGuiApplication.primaryScreen().geometry()
+        c = self.ov.design["mini_corner"]
+        m = 12
+        x = geo.left() + m if c in ("tl", "bl") else geo.right() - self.width() - m
+        y = geo.top() + m if c in ("tl", "tr") else geo.bottom() - self.height() - m
+        if (x, y) != (self.x(), self.y()):
+            self.move(x, y)
+
+
+def _color_btn(color):
+    b = QPushButton()
+    b.setFixedWidth(60)
+    b.setProperty("color", color)
+    b.setStyleSheet("background:%s; border:1px solid rgba(255,255,255,0.3); border-radius:6px; min-height:22px;" % color)
+    return b
+
+
+class SettingsDialog(QDialog):
+    """Einstellungen: Overlay-Design, Ingame-Overlay, Hotkeys, Warnungen."""
+
+    def __init__(self, overlay):
+        super().__init__(overlay)
+        self.ov = overlay
+        self.setWindowTitle(tr("Einstellungen") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS + "QCheckBox{color:#e8ecf4;font:12px 'Segoe UI';} QTabWidget::pane{border:1px solid rgba(255,255,255,0.12);border-radius:8px;}"
+                           "QTabBar::tab{background:rgba(255,255,255,0.06);color:#cfd6e4;padding:6px 12px;border-radius:6px;margin:2px;}"
+                           "QTabBar::tab:selected{background:rgba(127,178,255,0.3);color:white;}"
+                           "QSpinBox,QLineEdit{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:3px;}")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumWidth(560)
+        self.d = design_get()
+        self.hk = hk_settings()
+        lay = QVBoxLayout(self)
+        tabs = QTabWidget()
+        tabs.addTab(self._tab_ingame(), tr("Ingame-Overlay"))
+        tabs.addTab(self._tab_design(), tr("Design"))
+        tabs.addTab(self._tab_hotkeys(), tr("Hotkeys"))
+        tabs.addTab(self._tab_warn(), tr("Warnungen"))
+        lay.addWidget(tabs)
+        row = QHBoxLayout()
+        b_def = QPushButton(tr("Standard"))
+        b_def.setToolTip(tr("Design auf Standard zurücksetzen"))
+        b_def.clicked.connect(self._defaults)
+        row.addWidget(b_def)
+        row.addStretch(1)
+        b_ok = QPushButton(tr("Speichern"))
+        b_ok.setStyleSheet("QPushButton{background:#1f9d55;color:white;font-weight:600;border-radius:8px;padding:6px 14px;}")
+        b_ok.clicked.connect(self._save)
+        b_c = QPushButton(tr("Abbrechen"))
+        b_c.clicked.connect(self.reject)
+        row.addWidget(b_ok)
+        row.addWidget(b_c)
+        lay.addLayout(row)
+
+    @staticmethod
+    def _hint(text):
+        lb = QLabel(text)
+        lb.setWordWrap(True)
+        lb.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
+        return lb
+
+    def _corner_combo(self, cur, with_free=False):
+        c = QComboBox()
+        c.setStyleSheet(COMBO_CSS)
+        items = [("tl", tr("oben links")), ("tr", tr("oben rechts")), ("bl", tr("unten links")), ("br", tr("unten rechts"))]
+        if with_free:
+            items.append(("free", tr("frei (wo du es hinziehst)")))
+        for k, v in items:
+            c.addItem(v, k)
+        c.setCurrentIndex(max(0, c.findData(cur)))
+        return c
+
+    def _tab_ingame(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        self.cb_hide = QCheckBox(tr("Großes Fenster beim Spielstart automatisch ausblenden"))
+        self.cb_hide.setChecked(self.d["hide_on_game"])
+        f.addRow(self.cb_hide)
+        self.cb_mini = QCheckBox(tr("Stattdessen Ingame-Overlay einblenden"))
+        self.cb_mini.setChecked(self.d["mini_on"])
+        f.addRow(self.cb_mini)
+        self.cmb_corner = self._corner_combo(self.d["mini_corner"])
+        f.addRow(tr("Ecke:"), self.cmb_corner)
+        self.cmb_mode = QComboBox()
+        self.cmb_mode.setStyleSheet(COMBO_CSS)
+        self.cmb_mode.addItem(tr("Standard (FPS, Ping, Maus)"), "standard")
+        self.cmb_mode.addItem(tr("Erweitert (alle gewählten Werte inkl. Afterburner)"), "extended")
+        self.cmb_mode.setCurrentIndex(max(0, self.cmb_mode.findData(self.d["mini_mode"])))
+        f.addRow(tr("Umfang:"), self.cmb_mode)
+        f.addRow(self._hint(tr("Ein- und ausschalten im Spiel mit dem Hotkey (Standard: Strg+Umschalt+F9). "
+                               "Das Overlay ist ein eigenes Fenster über dem Spiel, es greift nicht ins Spiel ein (kein Anti-Cheat-Risiko). "
+                               "Es funktioniert bei Fenster- und randlosem Vollbild. Bei exklusivem Vollbild verdeckt das Spiel jedes fremde Fenster – "
+                               "dann im Spiel auf „Randloses Fenster“ umstellen. FPS kommen aus RivaTuner (wird mit MSI Afterburner installiert).")))
+        return w
+
+    def _tab_design(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        self.cmb_pos = self._corner_combo(self.d["pos"], with_free=True)
+        f.addRow(tr("Position (großes Fenster):"), self.cmb_pos)
+        self.sp_scale = QSpinBox()
+        self.sp_scale.setRange(70, 160)
+        self.sp_scale.setSingleStep(10)
+        self.sp_scale.setSuffix(" %")
+        self.sp_scale.setValue(self.d["scale"])
+        f.addRow(tr("Größe:"), self.sp_scale)
+        self.sp_alpha = QSpinBox()
+        self.sp_alpha.setRange(30, 100)
+        self.sp_alpha.setSuffix(" %")
+        self.sp_alpha.setValue(round(self.d["alpha"] * 100 / 255))
+        f.addRow(tr("Deckkraft Hintergrund:"), self.sp_alpha)
+        self.colors = {}
+        for key, label in (("accent", tr("Akzentfarbe:")), ("value", tr("Farbe der Werte:")), ("label", tr("Farbe der Beschriftung:"))):
+            b = _color_btn(self.d[key])
+            b.clicked.connect(lambda _c=False, k=key, btn=b: self._pick(k, btn))
+            self.colors[key] = b
+            f.addRow(label, b)
+        f.addRow(QLabel(tr("Angezeigte Werte:")))
+        self.rows = {}
+        names = [("mouse", tr("Maus")), ("key", tr("Tastatur")), ("gpu", "GPU"), ("fps", tr("FPS und 1%-Lows")),
+                 ("temp", tr("Temperatur")), ("ab", "MSI Afterburner"), ("net", tr("Internet / Ping"))]
+        grid = QGridLayout()
+        for i, (k, n) in enumerate(names):
+            cb = QCheckBox(n)
+            cb.setChecked(self.d["rows"].get(k, True))
+            self.rows[k] = cb
+            grid.addWidget(cb, i // 2, i % 2)
+        f.addRow(grid)
+        return w
+
+    def _pick(self, key, btn):
+        c = QColorDialog.getColor(QColor(btn.property("color")), self, tr("Farbe wählen"))
+        if c.isValid():
+            btn.setProperty("color", c.name())
+            btn.setStyleSheet("background:%s; border:1px solid rgba(255,255,255,0.3); border-radius:6px; min-height:22px;" % c.name())
+
+    def _tab_hotkeys(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        f.addRow(self._hint(tr("Klick ins Feld und drück die Tastenkombination. Leer lassen = kein Hotkey. "
+                               "Die Hotkeys funktionieren auch im Spiel.")))
+        self.hk_edits = {}
+        for action, label in (("overlay", tr("Großes Fenster ein/aus:")), ("ingame", tr("Ingame-Overlay ein/aus:")),
+                              ("gameboost", tr("Spielmodus ein/aus:"))):
+            e = QKeySequenceEdit(QKeySequence(self.hk.get(action, "")))
+            self.hk_edits[action] = e
+            f.addRow(label, e)
+        self.hk_targets = {}
+        profs = [("", tr("– kein Profil –"))]
+        for gid, g in SL_GAMES.items():
+            for p in sl_profiles(gid):
+                profs.append(("%s|%s" % (gid, p), "%s – %s" % (g["name"], p)))
+        for i in (1, 2, 3):
+            act = "profile%d" % i
+            h = QHBoxLayout()
+            c = QComboBox()
+            c.setStyleSheet(COMBO_CSS)
+            for data, text in profs:
+                c.addItem(text, data)
+            c.setCurrentIndex(max(0, c.findData(self.hk.get(act + "_target", ""))))
+            e = QKeySequenceEdit(QKeySequence(self.hk.get(act, "")))
+            self.hk_edits[act] = e
+            self.hk_targets[act] = c
+            h.addWidget(c, 2)
+            h.addWidget(e, 1)
+            f.addRow(tr("Setting-Locker-Profil %d:") % i, h)
+        f.addRow(self._hint(tr("Ein Profil kann nur angewendet werden, solange das Spiel geschlossen ist (sonst überschreibt es das Spiel).")))
+        return w
+
+    def _tab_warn(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        lim = temp_limits()
+        self.cb_temp = QCheckBox(tr("Bei zu hoher Temperatur warnen (Overlay wird rot + Hinweis)"))
+        self.cb_temp.setChecked(lim["on"])
+        f.addRow(self.cb_temp)
+        self.sp_gpu = QSpinBox()
+        self.sp_gpu.setRange(50, 110)
+        self.sp_gpu.setSuffix(" °C")
+        self.sp_gpu.setValue(int(lim["gpu"]))
+        f.addRow(tr("GPU-Grenze:"), self.sp_gpu)
+        self.sp_cpu = QSpinBox()
+        self.sp_cpu.setRange(50, 110)
+        self.sp_cpu.setSuffix(" °C")
+        self.sp_cpu.setValue(int(lim["cpu"]))
+        f.addRow(tr("CPU-Grenze:"), self.sp_cpu)
+        self.cb_drop = QCheckBox(tr("Bei FPS-Einbrüchen warnen (unter 60 % des Durchschnitts)"))
+        self.cb_drop.setChecked(_ttt_get("FpsWarn", "1") == "1")
+        f.addRow(self.cb_drop)
+        f.addRow(self._hint(tr("Temperaturen kommen aus MSI Afterburner. Ohne Afterburner wird bei NVIDIA-Karten die GPU-Temperatur über den Treiber gelesen.")))
+        return w
+
+    def _defaults(self):
+        d = json.loads(json.dumps(DESIGN_DEFAULT))
+        self.cmb_pos.setCurrentIndex(self.cmb_pos.findData(d["pos"]))
+        self.sp_scale.setValue(d["scale"])
+        self.sp_alpha.setValue(round(d["alpha"] * 100 / 255))
+        for k, b in self.colors.items():
+            b.setProperty("color", d[k])
+            b.setStyleSheet("background:%s; border:1px solid rgba(255,255,255,0.3); border-radius:6px; min-height:22px;" % d[k])
+        for k, cb in self.rows.items():
+            cb.setChecked(True)
+
+    def _save(self):
+        d = self.d
+        d["hide_on_game"] = self.cb_hide.isChecked()
+        d["mini_on"] = self.cb_mini.isChecked()
+        d["mini_corner"] = self.cmb_corner.currentData()
+        d["mini_mode"] = self.cmb_mode.currentData()
+        d["pos"] = self.cmb_pos.currentData()
+        d["scale"] = self.sp_scale.value()
+        d["alpha"] = round(self.sp_alpha.value() * 255 / 100)
+        for k, b in self.colors.items():
+            d[k] = b.property("color")
+        d["rows"] = {k: cb.isChecked() for k, cb in self.rows.items()}
+        design_save(d)
+        for act, e in self.hk_edits.items():
+            self.hk[act] = e.keySequence().toString(QKeySequence.PortableText).split(",")[0].strip()
+        for act, c in self.hk_targets.items():
+            self.hk[act + "_target"] = c.currentData() or ""
+        hk_save(self.hk)
+        _ttt_set("TempWarn", "1" if self.cb_temp.isChecked() else "0")
+        _ttt_set("TempGpu", self.sp_gpu.value())
+        _ttt_set("TempCpu", self.sp_cpu.value())
+        _ttt_set("FpsWarn", "1" if self.cb_drop.isChecked() else "0")
+        self.ov.apply_design(reposition=True)
+        self.ov.restart_hotkeys()
+        self.accept()
+
+
+class NetCheckDialog(QDialog):
+    """Netzwerk-Check: Ping, Paketverlust und Jitter zu Rechenzentren, auf denen Spiele laufen."""
+
+    def __init__(self, overlay):
+        super().__init__(overlay)
+        self.setWindowTitle(tr("Netzwerk-Check") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS + "QTableWidget{background:rgba(0,0,0,0.3);color:#e8ecf4;border:none;gridline-color:rgba(255,255,255,0.08);font:12px 'Segoe UI';}"
+                           "QHeaderView::section{background:#1b2130;color:#8a93a6;border:none;padding:4px;}"
+                           "QLineEdit{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:4px;}")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(700, 460)
+        self.bridge = NetBridge()
+        self.bridge.row.connect(self._row_done)
+        self.bridge.done.connect(self._all_done)
+        self._stop = threading.Event()
+        lay = QVBoxLayout(self)
+        h = QLabel("🌐 " + tr("Netzwerk-Check"))
+        h.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(h)
+        lay.addWidget(SettingsDialog._hint(tr(
+            "Misst je Ziel 20× Ping, Paketverlust und Jitter. Fortnite, VALORANT, Apex und viele andere Spiele laufen in diesen "
+            "AWS-Rechenzentren. Die Spielserver selbst antworten nicht auf Ping, darum ist das ein guter Näherungswert. "
+            "Wenn ICMP blockiert ist, wird der Verbindungsaufbau (TCP) gemessen – der ist etwas höher.")))
+        self.tbl = QTableWidget(0, 7)
+        self.tbl.setHorizontalHeaderLabels([tr("Ziel"), "Ø Ping", "Min", "Max", "Jitter", tr("Verlust"), tr("Bewertung")])
+        self.tbl.verticalHeader().setVisible(False)
+        self.tbl.horizontalHeader().setStretchLastSection(True)
+        self.tbl.setColumnWidth(0, 200)
+        self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
+        lay.addWidget(self.tbl, 1)
+        crow = QHBoxLayout()
+        self.ed = QLineEdit(_ttt_get("NetTargets", "").replace("|", ", "))
+        self.ed.setPlaceholderText(tr("Eigene Ziele, mit Komma getrennt (z. B. Server-IP aus dem Spiel)"))
+        crow.addWidget(self.ed, 1)
+        lay.addLayout(crow)
+        row = QHBoxLayout()
+        self.btn = QPushButton(tr("Test starten"))
+        self.btn.clicked.connect(self.start)
+        row.addWidget(self.btn)
+        self.lbl = QLabel()
+        self.lbl.setStyleSheet("color:#8a93a6;")
+        row.addWidget(self.lbl, 1)
+        bc = QPushButton(tr("Schließen"))
+        bc.clicked.connect(self.reject)
+        row.addWidget(bc)
+        lay.addLayout(row)
+
+    def start(self):
+        custom = [x.strip() for x in self.ed.text().replace(";", ",").split(",") if x.strip()]
+        _ttt_set("NetTargets", "|".join(custom))
+        targets = [(n, h) for n, h in NET_TARGETS] + [(c, c) for c in custom]
+        self.tbl.setRowCount(len(targets))
+        for i, (n, _h) in enumerate(targets):
+            self.tbl.setItem(i, 0, QTableWidgetItem(n))
+            for c in range(1, 7):
+                self.tbl.setItem(i, c, QTableWidgetItem("…" if c == 1 else ""))
+        self.btn.setEnabled(False)
+        self.lbl.setText(tr("Läuft … (ca. %d s)") % (len(targets) * 5))
+        self._stop.clear()
+
+        def work():
+            try:
+                icmp = _Icmp()
+            except Exception:
+                icmp = None
+            for i, (_n, host) in enumerate(targets):
+                if self._stop.is_set():
+                    break
+                self.bridge.row.emit(i, net_check_target(host, 20, icmp, self._stop))
+            self.bridge.done.emit()
+        threading.Thread(target=work, daemon=True).start()
+
+    def _row_done(self, i, d):
+        def it(c, text, color=None):
+            item = QTableWidgetItem(text)
+            if color:
+                item.setForeground(QColor(color))
+            self.tbl.setItem(i, c, item)
+        color, verdict = net_rating(d)
+        if "avg" in d:
+            it(1, "%.0f ms" % d["avg"] + (" (TCP)" if d["method"] == "TCP" else ""))
+            it(2, "%.0f" % d["min"])
+            it(3, "%.0f" % d["max"])
+            it(4, "%.1f ms" % d["jitter"])
+        else:
+            it(1, d.get("error") or "–")
+        it(5, "%d %%" % round(d.get("loss", 100)))
+        it(6, verdict, color)
+
+    def _all_done(self):
+        self.btn.setEnabled(True)
+        self.lbl.setText(tr("Fertig. Grün = gut, Gelb = ok, Rot = schlecht. Wähle im Spiel die Region mit dem niedrigsten Ping."))
+
+    def reject(self):
+        self._stop.set()
+        super().reject()
+
+
+class NetBridge(QObject):
+    row = Signal(int, dict)
+    done = Signal()
+
+
+class SensDialog(QDialog):
+    """Sensitivity zwischen Spielen umrechnen (gleiches Gefühl = gleiche cm pro 360°)."""
+
+    def __init__(self, overlay):
+        super().__init__(overlay)
+        self.setWindowTitle(tr("Sensitivity-Umrechner") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS + "QDoubleSpinBox,QSpinBox{background:rgba(0,0,0,0.35);color:#e8ecf4;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:4px;font:13px 'Segoe UI';}")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumWidth(480)
+        lay = QVBoxLayout(self)
+        h = QLabel("🎯 " + tr("Sensitivity-Umrechner"))
+        h.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(h)
+        f = QFormLayout()
+        self.src = QComboBox()
+        self.src.setStyleSheet(COMBO_CSS)
+        for g, n, _y in SENS_GAMES:
+            self.src.addItem(tr(n), g)
+        self.sens = QDoubleSpinBox()
+        self.sens.setDecimals(3)
+        self.sens.setRange(0.001, 1000)
+        self.sens.setValue(1.0)
+        self.dpi = QSpinBox()
+        self.dpi.setRange(100, 32000)
+        self.dpi.setSingleStep(100)
+        self.dpi.setValue(int(_ttt_get("SensDpi", "800") or 800))
+        f.addRow(tr("Von Spiel:"), self.src)
+        f.addRow(tr("Deine Sensitivity:"), self.sens)
+        f.addRow("DPI:", self.dpi)
+        lay.addLayout(f)
+        self.out = QLabel()
+        self.out.setTextFormat(Qt.RichText)
+        self.out.setStyleSheet("font: 13px 'Segoe UI';")
+        lay.addWidget(self.out)
+        lay.addWidget(SettingsDialog._hint(tr("Umgerechnet wird die Hüftfeuer-Empfindlichkeit (ohne Zielen/Scope), bei gleicher DPI. "
+                                              "Fortnite: Wert des Sensitivity-Sliders in %. Rainbow Six Siege: mit Standard-Multiplikator 0,02.")))
+        for wdg in (self.src,):
+            wdg.currentIndexChanged.connect(self._calc)
+        self.sens.valueChanged.connect(self._calc)
+        self.dpi.valueChanged.connect(self._calc)
+        bc = QPushButton(tr("Schließen"))
+        bc.clicked.connect(self.accept)
+        r = QHBoxLayout()
+        r.addStretch(1)
+        r.addWidget(bc)
+        lay.addLayout(r)
+        self._calc()
+
+    def _calc(self):
+        g = self.src.currentData()
+        s = self.sens.value()
+        dpi = self.dpi.value()
+        _ttt_set("SensDpi", dpi)
+        cm = cm_per_360(g, s, dpi)
+        rows = ["<tr><td style='color:#8a93a6; padding-right:14px'>%s</td><td><b>%s</b></td></tr>" %
+                (tr("cm pro 360°:"), "%.1f cm" % cm if cm else "–")]
+        for gid, n, _y in SENS_GAMES:
+            if gid == g:
+                continue
+            v = sens_convert(g, s, gid)
+            rows.append("<tr><td style='color:#8a93a6; padding-right:14px'>%s</td><td style='color:#7fb2ff'><b>%s</b></td></tr>"
+                        % (html.escape(tr(n)), ("%.3f" % v).rstrip("0").rstrip(".")))
+        self.out.setText("<table cellspacing='4'>%s</table>" % "".join(rows))
+
+
+class ShareCodeDialog(QDialog):
+    """Profil-Code anzeigen oder einfügen."""
+
+    def __init__(self, parent, code=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Profil-Code") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS)
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(520, 320)
+        lay = QVBoxLayout(self)
+        lay.addWidget(SettingsDialog._hint(
+            tr("Dieser Code enthält das komplette Profil. Er ist in die Zwischenablage kopiert – einfach in Discord, WhatsApp usw. einfügen. "
+               "Dein Freund fügt ihn im Setting Locker über „Code einfügen“ ein.") if code else
+            tr("Füge hier den Code ein, den du bekommen hast (er beginnt mit TTT1:).")))
+        self.ed = QPlainTextEdit()
+        if code:
+            self.ed.setPlainText(code)
+            self.ed.setReadOnly(True)
+        else:
+            self.ed.setPlainText(QGuiApplication.clipboard().text() if QGuiApplication.clipboard().text().strip().startswith(SHARE_PREFIX) else "")
+        lay.addWidget(self.ed, 1)
+        r = QHBoxLayout()
+        r.addStretch(1)
+        if not code:
+            b = QPushButton(tr("Importieren"))
+            b.clicked.connect(self.accept)
+            r.addWidget(b)
+        bc = QPushButton(tr("Schließen") if code else tr("Abbrechen"))
+        bc.clicked.connect(self.reject)
+        r.addWidget(bc)
+        lay.addLayout(r)
+
+    def text(self):
+        return self.ed.toPlainText()
+
+
 class SettingLockerDialog(QDialog):
     """Setting Locker: Einstellungen pro Spiel als Profile speichern und schnell wechseln."""
 
@@ -4394,6 +5947,17 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         b_open.clicked.connect(self._open_dir)
         brow.addWidget(b_open)
         lay.addLayout(brow)
+        crow = QHBoxLayout()
+        crow.addStretch(1)
+        b_code = QPushButton("🔗 " + tr("Als Code teilen"))
+        b_code.setToolTip(tr("Profil als Text-Code in die Zwischenablage kopieren (zum Einfügen in Discord, WhatsApp …)."))
+        b_code.clicked.connect(self._share_code)
+        crow.addWidget(b_code)
+        b_paste = QPushButton("📋 " + tr("Code einfügen"))
+        b_paste.setToolTip(tr("Profil aus einem Code laden, den dir ein Freund geschickt hat."))
+        b_paste.clicked.connect(self._paste_code)
+        crow.addWidget(b_paste)
+        lay.addLayout(crow)
 
         srow = QHBoxLayout()
         self.ed_name = QLineEdit()
@@ -4561,6 +6125,33 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             return
         try:
             gid, name = sl_import(p)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        self.cmb_game.setCurrentIndex(list(SL_GAMES).index(gid))
+        self._reload()
+        self._msg(tr("Profil „%s“ importiert.") % name)
+
+    def _share_code(self):
+        name = self._selected()
+        if not name:
+            self._msg(tr("Bitte ein Profil auswählen."), False)
+            return
+        try:
+            code = sl_share_code(self._gid(), name)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        QGuiApplication.clipboard().setText(code)
+        self._msg(tr("Code kopiert (%d Zeichen).") % len(code))
+        ShareCodeDialog(self, code).exec()
+
+    def _paste_code(self):
+        dlg = ShareCodeDialog(self)
+        if not dlg.exec():
+            return
+        try:
+            gid, name = sl_import_code(dlg.text())
         except Exception as e:
             self._msg(str(e), False)
             return
@@ -4952,8 +6543,21 @@ def main():
     GAME_BOOST.start()
     app.aboutToQuit.connect(GAME_BOOST.stop)
 
+    global FPS_MON, TEMP_MON, GAME_WATCH
+    FPS_MON = FpsMonitor()
+    FPS_MON.start()
+    app.aboutToQuit.connect(FPS_MON.stop)
+    TEMP_MON = TempMonitor()
+    TEMP_MON.start()
+    app.aboutToQuit.connect(TEMP_MON.stop)
+    GAME_WATCH = GameWatcher()
+    GAME_WATCH.start()
+    app.aboutToQuit.connect(GAME_WATCH.stop)
+
     overlay = Overlay(monitor, app)
     app.aboutToQuit.connect(overlay.net.stop)
+    overlay.restart_hotkeys()
+    app.aboutToQuit.connect(lambda: overlay.hotkeys.stop() if overlay.hotkeys else None)
     tray = None
     if QSystemTrayIcon.isSystemTrayAvailable():
         tray = TrayIcon(overlay, app)
@@ -4966,9 +6570,7 @@ def main():
 
     def go():
         overlay.adjustSize()
-        geo = QGuiApplication.primaryScreen().availableGeometry()
-        target = QRect(geo.right() - overlay.width() - 20, geo.top() + 20,
-                       overlay.width(), overlay.height())
+        target = overlay.design_target()
         overlay.setGeometry(target)
         overlay.setWindowOpacity(0.0)
         overlay.show()

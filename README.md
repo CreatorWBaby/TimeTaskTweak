@@ -1,4 +1,4 @@
-# TimeTaskTweak 6.4
+# TimeTaskTweak 6.5
 
 Kleines Always-on-top-Overlay für Windows, das **Maus-**, **Tastatur-** und **GPU-Latenz** anzeigt – plus Tweaks, mit denen man die Latenz direkt im Programm senken (und wieder zurücksetzen) kann.
 
@@ -26,6 +26,11 @@ Windows SmartScreen oder dein Virenscanner können bei neuen, unsignierten Progr
 - **Spielmodus** (Tweaks › Spielmodus, ⚙ für die Liste): senkt während eines Spiels die Priorität von Hintergrundprogrammen und setzt sie danach automatisch zurück
 - **Latenz-Verlauf** (📈): Maus, Tastatur und Ping der letzten 5–60 Minuten als Diagramm, mit CSV-Export
 - **Tweaks sichern/wiederherstellen** (💾 / ↺): alle Schalterstellungen in einer Datei unter Dokumente\TimeTaskTweak\Tweak-Backups
+- **Ingame-Overlay** (⚙ › Ingame-Overlay): beim Spielstart wird das große Fenster ausgeblendet und ein kleines Overlay in einer Ecke eingeblendet (Standard oder Erweitert), ein/aus mit Strg+Umschalt+F9. Kein Eingriff ins Spiel; bei exklusivem Vollbild nicht sichtbar (dann randloses Fenster nutzen)
+- **FPS und 1%-Lows** (aus RivaTuner/MSI Afterburner) mit Warnung bei Einbrüchen, **Temperatur-Warnung** für GPU/CPU
+- **Hotkeys** für Fenster, Ingame-Overlay, Spielmodus und Setting-Locker-Profile
+- **Werkzeuge** (🧰): Latenz-Verlauf, Netzwerk-Check (Ping/Verlust/Jitter zu Spiele-Rechenzentren), Sensitivity-Umrechner
+- **Gaming-Einstellungen mit einem Klick** inkl. Rückgängig, **Overlay-Design** (Position, Größe, Farben, Werte), Profile als **Text-Code teilen**
 - Läuft im Hintergrund mit Symbol im Infobereich; ✕ blendet das Overlay nur aus
 - **Tweaks** (Knopf „Tweaks ▾“): jeder Tweak ist ein eigener Schalter – **rot = aus, grün = an** – mit Sicherung der Originalwerte; beim **Darüberfahren mit der Maus** erklärt ein Hover-Text genau, was der Schalter ändert und was „aus“ bewirkt; „Alle an“ / „Alle aus“ für alles auf einmal:
   - Mausbeschleunigung aus, schnellste Tastaturwiederholung, Spielmodus an, Game-DVR aus
@@ -54,7 +59,7 @@ build.bat
 
 Erzeugt `dist\TimeTaskTweak.exe` und – falls [Inno Setup 6](https://jrsoftware.org/isdl.php) installiert ist – `installer_output\TimeTaskTweak_Installer.exe`.
 
-Beim Pushen eines Tags wie `v6.4` baut GitHub Actions beides automatisch und legt es als Release ab.
+Beim Pushen eines Tags wie `v6.5` baut GitHub Actions beides automatisch und legt es als Release ab.
 
 ## Lizenz
 

@@ -3,6 +3,38 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.5
+[de]
+- Neu: Ingame-Overlay wie bei NVIDIA: Startet ein Spiel, wird das große Fenster ausgeblendet und ein kleines Overlay in einer Ecke deiner Wahl eingeblendet – Standard (FPS, Ping, Maus) oder Erweitert (alle gewählten Werte inkl. Afterburner). Ein/aus per Hotkey (Strg+Umschalt+F9). Kein Eingriff ins Spiel, funktioniert bei Fenster- und randlosem Vollbild.
+- Neu: FPS, 1%-Lows und Ø im Overlay (aus RivaTuner/MSI Afterburner), mit Warnung bei FPS-Einbrüchen.
+- Neu: Temperatur-Warnung für GPU und CPU mit einstellbaren Grenzen.
+- Neu: Hotkeys für großes Fenster, Ingame-Overlay, Spielmodus und bis zu 3 Setting-Locker-Profile.
+- Neu: Sensitivity-Umrechner (CS2, VALORANT, Fortnite, Apex, Overwatch 2, CoD/Warzone, R6 Siege) mit cm/360°.
+- Neu: Netzwerk-Check: Ping, Paketverlust und Jitter zu den Rechenzentren der Spieleserver, mit Ampel-Bewertung.
+- Neu: Gaming-Einstellungen mit einem Klick (Windows-Spielmodus, Höchstleistung, Game-DVR aus, Hintergrund-Apps aus, Spielmodus) – mit „Rückgängig“.
+- Neu: Overlay-Design: Position, Größe, Deckkraft, Farben und welche Werte angezeigt werden.
+- Neu: Setting-Locker-Profile als Text-Code teilen (z. B. über Discord), ohne Server.
+[en]
+- New: in-game overlay like NVIDIA's: when a game starts, the main window hides and a small overlay appears in a corner of your choice – standard (FPS, ping, mouse) or extended (all chosen values incl. Afterburner). Toggle with a hotkey (Ctrl+Shift+F9). Does not touch the game; works in windowed and borderless fullscreen.
+- New: FPS, 1% lows and average in the overlay (from RivaTuner/MSI Afterburner), with a warning on FPS drops.
+- New: temperature warning for GPU and CPU with adjustable limits.
+- New: hotkeys for the main window, in-game overlay, game mode and up to 3 Setting Locker profiles.
+- New: sensitivity converter (CS2, VALORANT, Fortnite, Apex, Overwatch 2, CoD/Warzone, R6 Siege) with cm/360°.
+- New: network check: ping, packet loss and jitter to the game server data centers, with a traffic-light rating.
+- New: one-click gaming settings (Windows Game Mode, high performance, Game DVR off, background apps off, game mode) – with "Undo".
+- New: overlay design: position, size, opacity, colors and which values are shown.
+- New: share Setting Locker profiles as a text code (e.g. via Discord), no server needed.
+[ru]
+- Новое: игровой оверлей как у NVIDIA: при запуске игры главное окно скрывается, а в выбранном углу появляется маленький оверлей – стандартный (FPS, пинг, мышь) или расширенный (все выбранные значения, вкл. Afterburner). Вкл/выкл горячей клавишей (Ctrl+Shift+F9). Не вмешивается в игру; работает в оконном и безрамочном режиме.
+- Новое: FPS, 1% low и среднее в оверлее (из RivaTuner/MSI Afterburner) с предупреждением о просадках.
+- Новое: предупреждение о температуре GPU и CPU с настраиваемыми порогами.
+- Новое: горячие клавиши для главного окна, игрового оверлея, игрового режима и до 3 профилей Setting Locker.
+- Новое: конвертер чувствительности (CS2, VALORANT, Fortnite, Apex, Overwatch 2, CoD/Warzone, R6 Siege) с см/360°.
+- Новое: проверка сети: пинг, потери и джиттер до дата-центров игровых серверов с оценкой-светофором.
+- Новое: игровые настройки в один клик (игровой режим Windows, высокая производительность, Game DVR выкл., фоновые приложения выкл., игровой режим) – с «Отменить».
+- Новое: оформление оверлея: положение, размер, прозрачность, цвета и отображаемые значения.
+- Новое: делитесь профилями Setting Locker текстовым кодом (например, в Discord), без сервера.
+
 ## V6.4
 [de]
 - Neu: Spielmodus (Tweaks › Spielmodus, ⚙ für die Liste): Solange ein Spiel läuft, bekommen Hintergrundprogramme (OneDrive, Browser, Spotify, Launcher …) eine niedrigere Priorität. Nach dem Spiel wird alles automatisch zurückgesetzt. Nichts wird beendet.
