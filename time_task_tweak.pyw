@@ -33,7 +33,9 @@ import ctypes.wintypes as wt
 from collections import deque, Counter
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.3"
+APP_VERSION = "6.4"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.4 beta"; für das Release auf False
+VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
@@ -559,6 +561,55 @@ TR.update({
     'Gesichert wird der komplette Ordner „players“ (Grafik, Maus, Tastenbelegung – auch die nicht lesbaren Binärdateien). Activision gleicht einen Teil zusätzlich mit deinem Konto ab.': ('The complete “players” folder is backed up (graphics, mouse, keybinds – including the unreadable binary files). Activision also syncs part of it with your account.', 'Сохраняется вся папка «players» (графика, мышь, раскладка – включая нечитаемые двоичные файлы). Часть Activision также синхронизирует с аккаунтом.'),
 })
 
+TR.update({
+    'Aktiv: %s läuft – gedrosselt: %s': ('Active: %s is running – throttled: %s', 'Активно: запущен %s – замедлены: %s'),
+    'Als CSV speichern …': ('Save as CSV …', 'Сохранить как CSV …'),
+    'Ausgewähltes Profil als Datei speichern, z. B. um es mit Freunden zu teilen.': ('Save the selected profile as a file, e.g. to share it with friends.', 'Сохранить выбранный профиль в файл, например чтобы поделиться с друзьями.'),
+    'Das ist keine TimeTaskTweak-Profildatei.': ('This is not a TimeTaskTweak profile file.', 'Это не файл профиля TimeTaskTweak.'),
+    'Das ist keine TimeTaskTweak-Sicherung.': ('This is not a TimeTaskTweak backup.', 'Это не резервная копия TimeTaskTweak.'),
+    'Die Profildatei enthält keine Einstellungen.': ('The profile file contains no settings.', 'Файл профиля не содержит настроек.'),
+    'Exportieren …': ('Export …', 'Экспорт …'),
+    'Gerade läuft kein Spiel – nichts gedrosselt.': ('No game running – nothing throttled.', 'Игра не запущена – ничего не замедлено.'),
+    'Importieren …': ('Import …', 'Импорт …'),
+    'Latenz-Verlauf': ('Latency history', 'История задержки'),
+    'Latenz-Verlauf (Maus, Tastatur, Ping) als Diagramm': ('Latency history (mouse, keyboard, ping) as a chart', 'История задержки (мышь, клавиатура, пинг) в виде графика'),
+    'Lädt eine Sicherung und schaltet die Tweaks genau so wie damals.': ('Loads a backup and switches the tweaks exactly as they were.', 'Загружает копию и включает твики точно как тогда.'),
+    'Maus & Tasten liegen im Battle.net-Konto (Cloud)': ('Mouse & keys are stored in the Battle.net account (cloud)', 'Мышь и клавиши хранятся в аккаунте Battle.net (облако)'),
+    'Profil exportiert: %s': ('Profile exported: %s', 'Профиль экспортирован: %s'),
+    'Profil „%s“ importiert.': ('Profile “%s” imported.', 'Профиль «%s» импортирован.'),
+    'Profil-Datei (*.tttprofile) von einem Freund laden.': ('Load a profile file (*.tttprofile) from a friend.', 'Загрузить файл профиля (*.tttprofile) от друга.'),
+    'Rote Punkte = Spitzen (mehr als doppelt so hoch wie der Durchschnitt). Aufgezeichnet wird, solange TimeTaskTweak läuft.': ('Red dots = spikes (more than twice the average). Recorded while TimeTaskTweak is running.', 'Красные точки = пики (более чем вдвое выше среднего). Запись идёт, пока работает TimeTaskTweak.'),
+    'Setzt ClientSettings.Sav schreibgeschützt, damit Fortnite sie nicht mit den Werten aus dem Epic-Konto überschreibt.\nKann Fortnite-Speicherfehler auslösen. Mit „Sperre aufheben“ jederzeit rückgängig.': ('Makes ClientSettings.Sav read-only so Fortnite does not overwrite it with your Epic account values.\nMay cause Fortnite save errors. Undo anytime with “Unlock”.', 'Делает ClientSettings.Sav только для чтения, чтобы Fortnite не перезаписал его значениями аккаунта Epic.\nМожет вызвать ошибки сохранения. Отменить: «Снять блокировку».'),
+    'Sichern': ('Back up', 'Сохранить'),
+    'Sicherung gespeichert: %s': ('Backup saved: %s', 'Копия сохранена: %s'),
+    'Sicherung vom %s wird angewendet …': ('Applying backup from %s …', 'Применяется копия от %s …'),
+    'Sobald ein Spiel läuft, bekommen diese Programme die Priorität „Niedriger als normal“. Nach dem Spiel (oder beim Beenden von TimeTaskTweak) wird alles zurückgesetzt. Nichts wird beendet. Ein Programm pro Zeile.': ('While a game is running, these programs get “Below normal” priority. After the game (or when TimeTaskTweak quits) everything is restored. Nothing is closed. One program per line.', 'Пока запущена игра, эти программы получают приоритет «Ниже среднего». После игры (или при выходе из TimeTaskTweak) всё восстанавливается. Ничего не закрывается. Одна программа на строку.'),
+    'Speichert, welche Tweaks gerade an sind, als Datei (Dokumente\\TimeTaskTweak\\Tweak-Backups).': ('Saves which tweaks are on as a file (Documents\\TimeTaskTweak\\Tweak-Backups).', 'Сохраняет, какие твики включены, в файл (Документы\\TimeTaskTweak\\Tweak-Backups).'),
+    'Spielmodus': ('Game mode', 'Игровой режим'),
+    'Spitzen': ('spikes', 'пики'),
+    'Standardliste': ('Default list', 'Стандартный список'),
+    'Tastatur': ('Keyboard', 'Клавиатура'),
+    'Tweaks sichern': ('Back up tweaks', 'Сохранить твики'),
+    'Unbekanntes Spiel in der Profildatei.': ('Unknown game in the profile file.', 'Неизвестная игра в файле профиля.'),
+    'Welche Programme gedrosselt werden': ('Which programs get throttled', 'Какие программы замедлять'),
+    'Wiederherstellen': ('Restore', 'Восстановить'),
+    'jetzt': ('now', 'сейчас'),
+    'letzte %d min': ('last %d min', 'последние %d мин'),
+    'noch keine Werte': ('no values yet', 'пока нет значений'),
+    'vor %d min': ('%d min ago', '%d мин назад'),
+    'Spielmodus: Hintergrundprogramme drosseln': ('Game mode: throttle background programs', 'Игровой режим: замедлять фоновые программы'),
+    'Solange ein Spiel läuft, bekommen Browser, Launcher usw. weniger CPU-Vorrang': ('While a game runs, browsers, launchers etc. get lower CPU priority', 'Пока идёт игра, браузеры, лаунчеры и т. п. получают меньший приоритет CPU'),
+    'Grafik, Maus und Tastenbelegung liegen lokal und werden vollständig gesichert. Steam/EA-Cloud kann die Datei profile.cfg zurückspielen – dann im Spiel einmal speichern.': ('Graphics, mouse and keybinds are stored locally and fully backed up. Steam/EA cloud may restore profile.cfg – then save once in the game.', 'Графика, мышь и раскладка хранятся локально и сохраняются полностью. Облако Steam/EA может вернуть profile.cfg – тогда сохраните настройки в игре.'),
+    'Grafik wird lokal gesichert und angewendet. Maus, Tasten und Steuerung speichert Blizzard in deinem Battle.net-Konto (Cloud) – die kann kein Programm lokal umstellen.': ('Graphics are backed up and applied locally. Blizzard stores mouse, keys and controls in your Battle.net account (cloud) – no program can change them locally.', 'Графика сохраняется и применяется локально. Мышь, клавиши и управление Blizzard хранит в аккаунте Battle.net (облако) – их нельзя изменить локально.'),
+    'Grafik, Maus und Tastenbelegung liegen lokal (GameSettings.ini pro Konto). Ubisoft Connect kann sie per Cloud-Sync überschreiben – ggf. Cloud-Sync für Siege ausschalten.': ('Graphics, mouse and keybinds are stored locally (GameSettings.ini per account). Ubisoft Connect may overwrite them via cloud sync – turn off cloud sync for Siege if needed.', 'Графика, мышь и раскладка хранятся локально (GameSettings.ini для каждого аккаунта). Ubisoft Connect может перезаписать их облачной синхронизацией – при необходимости отключите её для Siege.'),
+    'Bildwiederholrate': ('Refresh rate', 'Частота обновления'),
+    'Multiplikator': ('Multiplier', 'Множитель'),
+    'Grafikstufe': ('Graphics preset', 'Пресет графики'),
+    'Pro-Zielfernrohr-Empfindlichkeit': ('Per-scope sensitivity', 'Чувствительность для каждого прицела'),
+    'Gamma': ('Gamma', 'Гамма'),
+    'Hinweis': ('Note', 'Примечание'),
+})
+
 
 def tr(text):
     """Übersetzt einen deutschen Text in die gewählte Sprache (Fallback: Deutsch)."""
@@ -800,7 +851,7 @@ class InputMonitor:
         now = time.perf_counter_ns()
         cutoff = now - int(seconds * 1e9)
         ev = [e for e in list(self.evlog) if e[0] >= cutoff]
-        lines = ["TimeTaskTweak V%s - Maus-Diagnose (%d s)" % (APP_VERSION, seconds), ""]
+        lines = ["TimeTaskTweak V%s - Maus-Diagnose (%d s)" % (VERSION_LABEL, seconds), ""]
         devs = sorted({e[1] for e in ev})
         if not devs:
             lines.append("Keine Mausberichte empfangen.")
@@ -2713,7 +2764,9 @@ def sl_detect(gid, base=None):
     """Liest die wichtigsten Einstellungen automatisch aus: [(Bereich, [(Name, Wert), …])]."""
     groups = []
     files = list(_sl_files(gid, base))
-    if gid in ("fortnite", "valorant"):
+    if gid in ("apex", "overwatch", "r6"):
+        groups = sl_detect_more(gid, files)
+    elif gid in ("fortnite", "valorant"):
         d = {}
         for name, path in files:
             if name == "gameusersettings.ini":
@@ -2872,6 +2925,362 @@ def fn_set_lock(lock):
 def sl_delete(gid, name):
     shutil.rmtree(os.path.join(SL_DIR, gid, name), ignore_errors=True)
 
+
+# ---------------------------------------------------------------------------
+# Weitere Spiele für den Setting Locker (V6.4)
+# ---------------------------------------------------------------------------
+def _saved_games_dir():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            return os.path.expandvars(str(winreg.QueryValueEx(k, "{4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4}")[0]))
+    except OSError:
+        return os.path.join(os.path.expanduser("~"), "Saved Games")
+
+
+def _dir_root(key, path):
+    return [(key, path)] if os.path.isdir(path) else []
+
+
+SL_GAMES.update({
+    "apex": {
+        "name": "Apex Legends",
+        "procs": ["r5apex.exe", "r5apex_dx12.exe"],
+        "roots": lambda: _dir_root("apex", os.path.join(_saved_games_dir(), "Respawn", "Apex")),
+        "patterns": ["*.cfg", "videoconfig.txt"],
+        "note": "Grafik, Maus und Tastenbelegung liegen lokal und werden vollständig gesichert. Steam/EA-Cloud kann die Datei profile.cfg zurückspielen – dann im Spiel einmal speichern.",
+    },
+    "overwatch": {
+        "name": "Overwatch 2",
+        "procs": ["Overwatch.exe"],
+        "roots": lambda: _dir_root("ow", os.path.join(_documents_dir(), "Overwatch", "Settings")),
+        "patterns": ["Settings_v0.ini", "*.ini"],
+        "note": "Grafik wird lokal gesichert und angewendet. Maus, Tasten und Steuerung speichert Blizzard in deinem Battle.net-Konto (Cloud) – die kann kein Programm lokal umstellen.",
+    },
+    "r6": {
+        "name": "Rainbow Six Siege",
+        "procs": ["RainbowSix.exe", "RainbowSix_Vulkan.exe", "RainbowSix_BE.exe", "RainbowSixGame.exe"],
+        "roots": lambda: _dir_root("r6", os.path.join(_documents_dir(), "My Games", "Rainbow Six - Siege")),
+        "patterns": ["GameSettings.ini"],
+        "note": "Grafik, Maus und Tastenbelegung liegen lokal (GameSettings.ini pro Konto). Ubisoft Connect kann sie per Cloud-Sync überschreiben – ggf. Cloud-Sync für Siege ausschalten.",
+    },
+})
+
+
+def sl_detect_more(gid, files):
+    """Auslesen für Apex, Overwatch 2 und Rainbow Six Siege."""
+    groups = []
+    if gid == "apex":
+        conv, video, binds = {}, {}, []
+        for name, path in files:
+            s = _read_text(path)
+            if name == "videoconfig.txt":
+                video.update(_parse_vcfg(s))
+            elif name.endswith(".cfg"):
+                for m in re.finditer(r'^\s*([A-Za-z_][\w.]*)\s+"([^"]*)"\s*$', s, re.M):
+                    conv[m.group(1)] = m.group(2)
+                for m in re.finditer(r'^\s*bind(?:_US_standard|_held_US_standard|_held)?\s+"([^"]+)"\s+"([^"]+)"', s, re.M):
+                    binds.append((m.group(1).upper(), m.group(2)))
+        g = []
+        if video.get("setting.defaultres"):
+            g.append(("Auflösung", "%s × %s" % (video["setting.defaultres"], video.get("setting.defaultresheight", "?"))))
+        if "setting.fullscreen" in video:
+            mode = "Vollbild" if video["setting.fullscreen"] == "1" else \
+                ("Fenster-Vollbild" if video.get("setting.nowindowborder") == "1" else "Fenster")
+            g.append(("Anzeigemodus", tr(mode)))
+        if "setting.mat_vsync" in video:
+            g.append(("VSync", tr(_ONOFF.get(video["setting.mat_vsync"], video["setting.mat_vsync"]))))
+        for k, lab in (("setting.csm_enabled", "Schatten"), ("setting.gpu_mem_level", "Texturen"),
+                       ("setting.mat_antialias_mode", "Kantenglättung")):
+            if k in video:
+                g.append((lab, video[k]))
+        if g:
+            groups.append(("Grafik", g))
+        m = [(lab, conv[k]) for k, lab in (("mouse_sensitivity", "Mausempfindlichkeit"),
+                                            ("mouse_zoomed_sensitivity_scalar_0", "Zoom-Empfindlichkeit"),
+                                            ("m_acceleration", "Mausbeschleunigung"),
+                                            ("mouse_use_per_scope_sensitivity_scalars", "Pro-Zielfernrohr-Empfindlichkeit"),
+                                            ("gamma", "Gamma")) if k in conv]
+        if m:
+            groups.append(("Maus", m))
+        if binds:
+            seen, out = set(), []
+            for k, v in binds:
+                if (k, v) not in seen:
+                    seen.add((k, v))
+                    out.append((k, v))
+            groups.append(("Tastenbelegung", out[:80]))
+    elif gid == "overwatch":
+        d = {}
+        for name, path in files:
+            if name.endswith(".ini"):
+                for k, v in _parse_ini(_read_text(path)).items():
+                    d[k] = v.strip().strip('"')
+        g = []
+        if d.get("FullScreenWidth"):
+            g.append(("Auflösung", "%s × %s" % (d["FullScreenWidth"], d.get("FullScreenHeight", "?"))))
+        for k, lab in (("WindowMode", "Anzeigemodus"), ("FrameRateCap", "FPS-Limit"), ("VerticalSyncEnabled", "VSync"),
+                       ("GFXPresetLevel", "Grafikstufe"), ("RenderScale", "3D-Auflösung %"),
+                       ("ShadowQuality", "Schatten"), ("TextureQuality", "Texturen"), ("NVIDIAReflex", "NVIDIA Reflex")):
+            if d.get(k):
+                g.append((lab, d[k]))
+        if g:
+            groups.append(("Grafik", g))
+        groups.append(("Maus", [("Hinweis", tr("Maus & Tasten liegen im Battle.net-Konto (Cloud)"))]))
+    elif gid == "r6":
+        d = {}
+        for name, path in files:
+            if name == "gamesettings.ini":
+                d.update(_parse_ini(_read_text(path)))
+        g = []
+        if d.get("ResolutionWidth"):
+            g.append(("Auflösung", "%s × %s" % (d["ResolutionWidth"], d.get("ResolutionHeight", "?"))))
+        for k, lab in (("WindowMode", "Anzeigemodus"), ("RefreshRate", "Bildwiederholrate"), ("VSync", "VSync"),
+                       ("FPSLimit", "FPS-Limit"), ("TextureQuality", "Texturen"), ("ShadowQuality", "Schatten"),
+                       ("RenderScaling", "3D-Auflösung %")):
+            if k in d:
+                g.append((lab, d[k]))
+        if g:
+            groups.append(("Grafik", g))
+        m = [(lab, d[k]) for k, lab in (("MouseYawSensitivity", "Empfindlichkeit X"), ("MousePitchSensitivity", "Empfindlichkeit Y"),
+                                         ("MouseSensitivityMultiplierUnit", "Multiplikator"),
+                                         ("ADSMouseSensitivityGlobal", "Empfindlichkeit beim Zielen"),
+                                         ("InvertMouseAxisY", "Maus invertiert")) if k in d]
+        if m:
+            groups.append(("Maus", m))
+        kb = [(k, v) for k, v in d.items() if re.search(r"(Key|Bind)", k) and v and len(v) < 30]
+        if kb:
+            groups.append(("Tastenbelegung", kb[:60]))
+    return groups
+
+
+# ---------------------------------------------------------------------------
+# Profile exportieren / importieren (Datei *.tttprofile = ZIP mit meta.json)
+# ---------------------------------------------------------------------------
+import zipfile
+
+
+def sl_export(gid, name, dest):
+    src = os.path.join(SL_DIR, gid, name)
+    if not os.path.isdir(src):
+        raise OSError(tr("Profil nicht gefunden."))
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("meta.json", json.dumps({"app": "TimeTaskTweak", "version": APP_VERSION,
+                                            "game": gid, "name": name}, ensure_ascii=False))
+        for dp, _dn, files in os.walk(src):
+            for f in files:
+                full = os.path.join(dp, f)
+                z.write(full, "files/" + os.path.relpath(full, src).replace("\\", "/"))
+
+
+def sl_import(path):
+    """Gibt (Spiel, Profilname) zurück."""
+    with zipfile.ZipFile(path) as z:
+        try:
+            meta = json.loads(z.read("meta.json").decode("utf-8"))
+        except (KeyError, ValueError):
+            raise OSError(tr("Das ist keine TimeTaskTweak-Profildatei."))
+        gid = meta.get("game")
+        if gid not in SL_GAMES:
+            raise OSError(tr("Unbekanntes Spiel in der Profildatei."))
+        base = _safe_name(meta.get("name") or "Import") or "Import"
+        name, i = base, 2
+        while os.path.exists(os.path.join(SL_DIR, gid, name)):
+            name, i = "%s (%d)" % (base, i), i + 1
+        dest = os.path.join(SL_DIR, gid, name)
+        dest_real = os.path.realpath(dest)
+        n = 0
+        for info in z.infolist():
+            if info.is_dir() or not info.filename.startswith("files/"):
+                continue
+            rel = info.filename[len("files/"):]
+            target = os.path.realpath(os.path.join(dest, rel))
+            if not target.startswith(dest_real + os.sep) or info.file_size > SL_MAX_FILE:
+                continue                     # Schutz vor manipulierten Pfaden / Riesendateien
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with z.open(info) as fsrc, open(target, "wb") as fdst:
+                shutil.copyfileobj(fsrc, fdst)
+            n += 1
+        if not n:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise OSError(tr("Die Profildatei enthält keine Einstellungen."))
+    return gid, name
+
+
+# ---------------------------------------------------------------------------
+# Spielmodus: Hintergrundprogramme drosseln, solange ein Spiel läuft (V6.4)
+# ---------------------------------------------------------------------------
+GB_DEFAULT = ["OneDrive.exe", "msedge.exe", "chrome.exe", "firefox.exe", "opera.exe", "Spotify.exe",
+              "EpicGamesLauncher.exe", "Battle.net.exe", "steamwebhelper.exe", "Teams.exe", "ms-teams.exe",
+              "Creative Cloud.exe", "AdobeCollabSync.exe", "SearchApp.exe", "PhoneExperienceHost.exe"]
+GB_EXTRA_GAMES = ["RocketLeague.exe", "League of Legends.exe", "FortniteClient-Win64-Shipping.exe",
+                  "cs2.exe", "VALORANT-Win64-Shipping.exe", "cod.exe", "r5apex.exe", "r5apex_dx12.exe",
+                  "Overwatch.exe", "RainbowSix.exe", "RainbowSix_Vulkan.exe", "GTA5.exe", "eldenring.exe",
+                  "destiny2.exe", "PUBG-Win64-Shipping.exe", "TslGame.exe", "Marvel-Win64-Shipping.exe",
+                  "FragPunk.exe", "DeadlockClient.exe", "project8.exe"]
+_LAUNCHERS = {"steam.exe", "fortnitelauncher.exe", "valorant.exe"}
+
+
+def game_exes():
+    s = {x.lower() for x in GB_EXTRA_GAMES}
+    for g in SL_GAMES.values():
+        s.update(p.lower() for p in g["procs"])
+    return s - _LAUNCHERS
+
+
+def gb_enabled():
+    return _ttt_get("GB_Enabled", "0") == "1"
+
+
+def gb_list():
+    raw = _ttt_get("GB_List", "")
+    items = [x.strip() for x in raw.split("|") if x.strip()] if raw else list(GB_DEFAULT)
+    return items
+
+
+def gb_save_list(items):
+    _ttt_set("GB_List", "|".join(x.strip() for x in items if x.strip()))
+
+
+def list_processes():
+    """[(name, pid)] aller laufenden Prozesse (ohne Fenster)."""
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True,
+                             timeout=10, creationflags=CREATE_NO_WINDOW).stdout
+    except Exception:
+        return []
+    res = []
+    for line in out.splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) >= 2:
+            try:
+                res.append((parts[0].strip('"'), int(parts[1].strip('"'))))
+            except ValueError:
+                pass
+    return res
+
+
+class GameBoost:
+    """Senkt die Priorität ausgewählter Hintergrundprogramme auf 'Niedriger als normal', solange ein Spiel läuft,
+    und stellt die ursprüngliche Priorität danach (oder beim Beenden von TimeTaskTweak) wieder her."""
+    BELOW_NORMAL = 0x4000
+    ACCESS = 0x0200 | 0x0400            # PROCESS_SET_INFORMATION | PROCESS_QUERY_INFORMATION
+
+    def __init__(self):
+        self.k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k32.OpenProcess.restype = wt.HANDLE
+        self.k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+        self.k32.GetPriorityClass.argtypes = [wt.HANDLE]
+        self.k32.SetPriorityClass.argtypes = [wt.HANDLE, wt.DWORD]
+        self.k32.CloseHandle.argtypes = [wt.HANDLE]
+        self.changed = {}               # pid -> (name, ursprüngliche Priorität)
+        self.game = None
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+
+    def start(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+        self.restore()
+
+    def _set(self, pid, prio):
+        h = self.k32.OpenProcess(self.ACCESS, False, pid)
+        if not h:
+            return None
+        try:
+            old = self.k32.GetPriorityClass(h)
+            if prio is not None and self.k32.SetPriorityClass(h, prio):
+                return old
+            return old if prio is None else None
+        finally:
+            self.k32.CloseHandle(h)
+
+    def restore(self):
+        with self._lock:
+            for pid, (_n, old) in list(self.changed.items()):
+                if old:
+                    self._set(pid, old)
+            self.changed.clear()
+            self.game = None
+
+    def tick(self):
+        procs = list_processes()
+        games = game_exes()
+        running_game = next((n for n, _p in procs if n.lower() in games), None)
+        if not gb_enabled() or not running_game:
+            if self.changed or self.game:
+                self.restore()
+            return
+        targets = {x.lower() for x in gb_list()} - games
+        with self._lock:
+            self.game = running_game
+            alive = {p for _n, p in procs}
+            for pid in [p for p in self.changed if p not in alive]:
+                self.changed.pop(pid, None)
+            for name, pid in procs:
+                if name.lower() in targets and pid not in self.changed and pid != os.getpid():
+                    old = self._set(pid, self.BELOW_NORMAL)
+                    if old:
+                        self.changed[pid] = (name, old)
+
+    def _loop(self):
+        while not self._stop.wait(5):
+            try:
+                self.tick()
+            except Exception:
+                pass
+
+    def status(self):
+        with self._lock:
+            return self.game, sorted({n for n, _o in self.changed.values()})
+
+
+GAME_BOOST = None
+
+
+class GameBoostTweak(Tweak):
+    """Kein Windows-Tweak: schaltet den Spielmodus von TimeTaskTweak an/aus (wird sofort wirksam)."""
+    def is_on(self, bk):
+        return gb_enabled()
+
+    def apply(self, bk):
+        _ttt_set("GB_Enabled", "1")
+        return True, ""
+
+    def revert(self, bk):
+        _ttt_set("GB_Enabled", "0")
+        if GAME_BOOST is not None:
+            GAME_BOOST.restore()
+        return True, ""
+
+
+TWEAKS.insert(next(i for i, t in enumerate(TWEAKS) if t.group == G_WIN),
+              GameBoostTweak("game_boost", "Spielmodus: Hintergrundprogramme drosseln",
+                             "Solange ein Spiel läuft, bekommen Browser, Launcher usw. weniger CPU-Vorrang", G_WIN))
+
+
+# ---------------------------------------------------------------------------
+# Tweak-Backup: kompletten Zustand sichern und wiederherstellen (V6.4)
+# ---------------------------------------------------------------------------
+TB_DIR = os.path.join(_documents_dir(), "TimeTaskTweak", "Tweak-Backups")
+
+
+def tweak_backup_save(path):
+    data = {"app": "TimeTaskTweak", "version": APP_VERSION, "time": time.strftime("%Y-%m-%d %H:%M"),
+            "states": {k: v for k, v in get_states().items() if v is not None},
+            "originals": load_backup()}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def tweak_backup_load(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("app") != "TimeTaskTweak" or "states" not in data:
+        raise OSError(tr("Das ist keine TimeTaskTweak-Sicherung."))
+    return data
 
 # ---------------------------------------------------------------------------
 # GUI (PySide6)
@@ -3088,7 +3497,7 @@ class Splash(RoundedWidget):
         p.setFont(QFont("Segoe UI", 13))
         p.setPen(QColor("#8a93a6"))
         p.drawText(QRectF(0, base_y + 30, w, 28), Qt.AlignCenter,
-                   "Coded by %s  ·  V%s" % (AUTHOR, APP_VERSION))
+                   "Coded by %s  ·  V%s" % (AUTHOR, VERSION_LABEL))
         # Begrüßung
         a4 = _clamp((t - 1.9) / 0.5)
         p.setOpacity(a4 * self.content)
@@ -3132,6 +3541,8 @@ class Overlay(RoundedWidget):
         self.bridge.bulk_done.connect(self._bulk_done)
         self.setFixedWidth(400)
         self.setStyleSheet(BTN_CSS)
+        self.history = deque(maxlen=3600)   # (Zeit, Maus ms, Tastatur ms, Ping ms) – 1 Wert pro Sekunde, 60 min
+        self._hist_tick = 0
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 12, 16, 12)
@@ -3152,7 +3563,12 @@ class Overlay(RoundedWidget):
         btn_close.clicked.connect(self.hide_to_tray)
         head.addWidget(t)
         head.addStretch(1)
+        btn_hist = QPushButton("📈")
+        btn_hist.setFixedWidth(34)
+        btn_hist.setToolTip(tr("Latenz-Verlauf (Maus, Tastatur, Ping) als Diagramm"))
+        btn_hist.clicked.connect(lambda: HistoryDialog(self).show())
         head.addWidget(self.btn_tweaks)
+        head.addWidget(btn_hist)
         head.addWidget(btn_upd)
         head.addWidget(btn_close)
         lay.addLayout(head)
@@ -3227,6 +3643,16 @@ class Overlay(RoundedWidget):
         top.addWidget(self.btn_all_on)
         top.addWidget(self.btn_all_off)
         pl.addLayout(top)
+        brow = QHBoxLayout()
+        b_bk = QPushButton("💾 " + tr("Sichern"))
+        b_bk.setToolTip(tr("Speichert, welche Tweaks gerade an sind, als Datei (Dokumente\\TimeTaskTweak\\Tweak-Backups)."))
+        b_bk.clicked.connect(self._tweak_backup)
+        b_rs = QPushButton("↺ " + tr("Wiederherstellen"))
+        b_rs.setToolTip(tr("Lädt eine Sicherung und schaltet die Tweaks genau so wie damals."))
+        b_rs.clicked.connect(self._tweak_restore)
+        brow.addWidget(b_bk)
+        brow.addWidget(b_rs)
+        pl.addLayout(brow)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -3284,7 +3710,7 @@ class Overlay(RoundedWidget):
         self.panel.setVisible(False)
         lay.addWidget(self.panel)
 
-        credit = QLabel("Coded by %s  ·  V%s" % (AUTHOR, APP_VERSION))
+        credit = QLabel("Coded by %s  ·  V%s" % (AUTHOR, VERSION_LABEL))
         credit.setAlignment(Qt.AlignRight)
         credit.setStyleSheet("color:#4d5568; font: 10px 'Segoe UI';")
         lay.addWidget(credit)
@@ -3346,6 +3772,12 @@ class Overlay(RoundedWidget):
         st.setToolTip(tip)
         sw.clicked.connect(lambda checked, x=tw: self._toggle(x, checked))
         h.addWidget(lab, 1)
+        if isinstance(tw, GameBoostTweak):
+            gear2 = QPushButton("⚙")
+            gear2.setFixedWidth(30)
+            gear2.setToolTip(tr("Welche Programme gedrosselt werden"))
+            gear2.clicked.connect(lambda: GameBoostDialog(self).exec())
+            h.addWidget(gear2)
         if isinstance(tw, AfterburnerTweak):
             gear = QPushButton("⚙")
             gear.setFixedWidth(30)
@@ -3411,6 +3843,14 @@ class Overlay(RoundedWidget):
                              "<br><span style='color:#6b7385; font-size:11px'>%s</span>" % self.gpu_name)
         self._refresh_ab()
         self._refresh_net()
+        self._hist_tick = (self._hist_tick + 1) % 10
+        if not self._hist_tick:
+            try:
+                st = self.net.stats() or {}
+                ping = st.get("cur") if st.get("status") == "ok" else None
+            except Exception:
+                ping = None
+            self.history.append((time.time(), m[0] if m and m[3] else None, k[0] if k and k[3] else None, ping))
 
     def _refresh_ab(self):
         self.ab_tick = (self.ab_tick + 1) % 5          # alle 0,5 s reicht
@@ -3518,6 +3958,46 @@ class Overlay(RoundedWidget):
         self.start_gpu()
 
     # --- Tweaks ---
+    def _tweak_backup(self):
+        os.makedirs(TB_DIR, exist_ok=True)
+        p, _ = QFileDialog.getSaveFileName(self, tr("Tweaks sichern"),
+                                           os.path.join(TB_DIR, "Tweaks_%s.json" % time.strftime("%Y-%m-%d_%H-%M")),
+                                           "TimeTaskTweak (*.json)")
+        if not p:
+            return
+        try:
+            tweak_backup_save(p)
+            self.log.appendPlainText(tr("Sicherung gespeichert: %s") % p)
+        except Exception as e:
+            self.log.appendPlainText(tr("Fehler") + ": " + str(e))
+
+    def _tweak_restore(self):
+        os.makedirs(TB_DIR, exist_ok=True)
+        p, _ = QFileDialog.getOpenFileName(self, tr("Wiederherstellen"), TB_DIR, "TimeTaskTweak (*.json)")
+        if not p:
+            return
+        try:
+            data = tweak_backup_load(p)
+        except Exception as e:
+            self.log.appendPlainText(tr("Fehler") + ": " + str(e))
+            return
+        self.btn_all_on.setEnabled(False)
+        self.btn_all_off.setEnabled(False)
+        want = data["states"]
+
+        def work():
+            cur = get_states()
+            for tw in TWEAKS:
+                w = want.get(tw.tid)
+                if w is None or cur.get(tw.tid) is None or cur.get(tw.tid) == w or tw.unavailable_reason():
+                    continue
+                ok, msg = set_tweak(tw, bool(w))
+                self.bridge.toggle_done.emit(tw.tid, bool(w), ok, msg)
+            self.bridge.states.emit(get_states())
+            self.bridge.bulk_done.emit()
+        threading.Thread(target=work, daemon=True).start()
+        self.log.appendPlainText(tr("Sicherung vom %s wird angewendet …") % data.get("time", "?"))
+
     def open_ab_settings(self):
         AfterburnerDialog(self).exec()
         self.refresh_states()
@@ -3636,6 +4116,193 @@ QPlainTextEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid
 """ + BTN_CSS
 
 
+class HistoryChart(QWidget):
+    """Einfaches Liniendiagramm für einen Messwert über die Zeit."""
+
+    def __init__(self, title, unit, color):
+        super().__init__()
+        self.title, self.unit, self.color = title, unit, QColor(color)
+        self.points = []                 # [(t, value or None)]
+        self.span = 300
+        self.setMinimumHeight(110)
+
+    def set_data(self, points, span):
+        self.points, self.span = points, span
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect().adjusted(46, 22, -8, -16)
+        p.fillRect(self.rect(), QColor(0, 0, 0, 70))
+        vals = [v for _t, v in self.points if v is not None]
+        p.setPen(QColor("#e8ecf4"))
+        p.setFont(QFont("Segoe UI", 9, QFont.DemiBold))
+        head = self.title
+        if vals:
+            avg = sum(vals) / len(vals)
+            head += "   Ø %.1f %s · max %.1f %s · %s %d" % (avg, self.unit, max(vals), self.unit,
+                                                          tr("Spitzen"), sum(1 for v in vals if v > avg * 2 and v > 1))
+        p.drawText(8, 15, head)
+        if not vals:
+            p.setPen(QColor("#6b7385"))
+            p.drawText(r, Qt.AlignCenter, tr("noch keine Werte"))
+            return
+        vmax = max(vals) * 1.15 or 1.0
+        p.setFont(QFont("Segoe UI", 8))
+        p.setPen(QColor("#6b7385"))
+        for i in range(3):
+            y = r.bottom() - r.height() * i / 2
+            p.drawLine(r.left(), int(y), r.right(), int(y))
+            p.drawText(4, int(y) + 4, "%.0f" % (vmax * i / 2))
+        now = self.points[-1][0]
+        pen = QPen(self.color, 1.6)
+        p.setPen(pen)
+        prev = None
+        avg = sum(vals) / len(vals)
+        for t, v in self.points:
+            if v is None:
+                prev = None
+                continue
+            x = r.right() - (now - t) / self.span * r.width()
+            if x < r.left():
+                continue
+            y = r.bottom() - min(v, vmax) / vmax * r.height()
+            pt = QPointF(x, y)
+            if prev is not None:
+                p.drawLine(prev, pt)
+            if v > avg * 2 and v > 1:
+                p.setBrush(QColor("#e5484d"))
+                p.drawEllipse(pt, 2.5, 2.5)
+                p.setBrush(Qt.NoBrush)
+            prev = pt
+        p.setPen(QColor("#6b7385"))
+        p.drawText(r.left(), self.rect().bottom() - 2, tr("vor %d min") % (self.span // 60))
+        p.drawText(r.right() - 30, self.rect().bottom() - 2, tr("jetzt"))
+
+
+class HistoryDialog(QDialog):
+    """Latenz-Verlauf: Maus, Tastatur und Ping der letzten Minuten, mit Spitzen."""
+
+    def __init__(self, overlay):
+        super().__init__(overlay)
+        self.ov = overlay
+        self.setWindowTitle(tr("Latenz-Verlauf") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS)
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(620, 470)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        top = QHBoxLayout()
+        h = QLabel("📈 " + tr("Latenz-Verlauf"))
+        h.setStyleSheet("font: 600 16px 'Segoe UI';")
+        top.addWidget(h, 1)
+        self.cmb = QComboBox()
+        self.cmb.setStyleSheet(COMBO_CSS)
+        for m in (5, 15, 30, 60):
+            self.cmb.addItem(tr("letzte %d min") % m, m * 60)
+        self.cmb.currentIndexChanged.connect(self._update)
+        top.addWidget(self.cmb)
+        lay.addLayout(top)
+        sub = QLabel(tr("Rote Punkte = Spitzen (mehr als doppelt so hoch wie der Durchschnitt). Aufgezeichnet wird, solange TimeTaskTweak läuft."))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
+        lay.addWidget(sub)
+        self.c_mouse = HistoryChart(tr("Maus"), "ms", "#7fb2ff")
+        self.c_key = HistoryChart(tr("Tastatur"), "ms", "#2ecc71")
+        self.c_ping = HistoryChart("Ping", "ms", "#f5a524")
+        for c in (self.c_mouse, self.c_key, self.c_ping):
+            lay.addWidget(c, 1)
+        row = QHBoxLayout()
+        b = QPushButton(tr("Als CSV speichern …"))
+        b.clicked.connect(self._export)
+        row.addWidget(b)
+        row.addStretch(1)
+        bc = QPushButton(tr("Schließen"))
+        bc.clicked.connect(self.accept)
+        row.addWidget(bc)
+        lay.addLayout(row)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._update)
+        self.timer.start(1000)
+        self._update()
+
+    def _update(self):
+        span = self.cmb.currentData() or 300
+        now = time.time()
+        pts = [x for x in self.ov.history if now - x[0] <= span]
+        self.c_mouse.set_data([(x[0], x[1]) for x in pts], span)
+        self.c_key.set_data([(x[0], x[2]) for x in pts], span)
+        self.c_ping.set_data([(x[0], x[3]) for x in pts], span)
+
+    def _export(self):
+        p, _ = QFileDialog.getSaveFileName(self, tr("Als CSV speichern …"),
+                                           os.path.join(_documents_dir(), "TimeTaskTweak-Verlauf_%s.csv" % time.strftime("%Y-%m-%d_%H-%M")),
+                                           "CSV (*.csv)")
+        if not p:
+            return
+        with open(p, "w", encoding="utf-8-sig") as f:
+            f.write("Zeit;Maus ms;Tastatur ms;Ping ms\n")
+            for t, m, k, pg in self.ov.history:
+                f.write("%s;%s;%s;%s\n" % (time.strftime("%H:%M:%S", time.localtime(t)),
+                                           "" if m is None else ("%.2f" % m).replace(".", ","),
+                                           "" if k is None else ("%.2f" % k).replace(".", ","),
+                                           "" if pg is None else ("%.1f" % pg).replace(".", ",")))
+
+
+class GameBoostDialog(QDialog):
+    """Einstellungen für den Spielmodus: welche Programme gedrosselt werden."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Spielmodus") + " – TimeTaskTweak")
+        self.setStyleSheet(DLG_CSS)
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        self.setMinimumSize(460, 440)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        h = QLabel("🎮 " + tr("Spielmodus"))
+        h.setStyleSheet("font: 600 16px 'Segoe UI';")
+        lay.addWidget(h)
+        sub = QLabel(tr("Sobald ein Spiel läuft, bekommen diese Programme die Priorität „Niedriger als normal“. "
+                        "Nach dem Spiel (oder beim Beenden von TimeTaskTweak) wird alles zurückgesetzt. "
+                        "Nichts wird beendet. Ein Programm pro Zeile."))
+        sub.setWordWrap(True)
+        sub.setStyleSheet("color:#8a93a6; font: 12px 'Segoe UI';")
+        lay.addWidget(sub)
+        self.ed = QPlainTextEdit("\n".join(gb_list()))
+        lay.addWidget(self.ed, 1)
+        self.lbl = QLabel()
+        self.lbl.setWordWrap(True)
+        self.lbl.setStyleSheet("color:#8a93a6; font: 11px 'Segoe UI';")
+        lay.addWidget(self.lbl)
+        game, names = GAME_BOOST.status() if GAME_BOOST else (None, [])
+        if game:
+            self.lbl.setText(tr("Aktiv: %s läuft – gedrosselt: %s") % (game, ", ".join(names) or "–"))
+        else:
+            self.lbl.setText(tr("Gerade läuft kein Spiel – nichts gedrosselt."))
+        row = QHBoxLayout()
+        bd = QPushButton(tr("Standardliste"))
+        bd.clicked.connect(lambda: self.ed.setPlainText("\n".join(GB_DEFAULT)))
+        row.addWidget(bd)
+        row.addStretch(1)
+        bs = QPushButton(tr("Speichern"))
+        bs.setStyleSheet("QPushButton{background:#1f9d55;color:white;font-weight:600;"
+                         "border:none;border-radius:8px;padding:7px 16px;}")
+        bs.clicked.connect(self._save)
+        row.addWidget(bs)
+        bc = QPushButton(tr("Abbrechen"))
+        bc.clicked.connect(self.reject)
+        row.addWidget(bc)
+        lay.addLayout(row)
+
+    def _save(self):
+        gb_save_list(self.ed.toPlainText().splitlines())
+        if GAME_BOOST is not None:
+            GAME_BOOST.restore()            # neue Liste gilt ab dem nächsten Durchlauf
+        self.accept()
+
+
 class SettingLockerDialog(QDialog):
     """Setting Locker: Einstellungen pro Spiel als Profile speichern und schnell wechseln."""
 
@@ -3650,7 +4317,7 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             border-radius: 6px; font: 12px 'Segoe UI'; padding: 5px; }
 """)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-        self.setMinimumSize(760, 520)
+        self.setMinimumSize(820, 540)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(8)
@@ -3715,6 +4382,14 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         b_del.clicked.connect(self._delete)
         brow.addWidget(b_del)
         brow.addStretch(1)
+        b_exp = QPushButton(tr("Exportieren …"))
+        b_exp.setToolTip(tr("Ausgewähltes Profil als Datei speichern, z. B. um es mit Freunden zu teilen."))
+        b_exp.clicked.connect(self._export)
+        brow.addWidget(b_exp)
+        b_imp = QPushButton(tr("Importieren …"))
+        b_imp.setToolTip(tr("Profil-Datei (*.tttprofile) von einem Freund laden."))
+        b_imp.clicked.connect(self._import)
+        brow.addWidget(b_imp)
         b_open = QPushButton(tr("Ordner öffnen"))
         b_open.clicked.connect(self._open_dir)
         brow.addWidget(b_open)
@@ -3860,6 +4535,38 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         sl_delete(self._gid(), name)
         self._reload()
         self._msg(tr("Profil gelöscht."))
+
+    def _export(self):
+        name = self._selected()
+        if not name:
+            self._msg(tr("Bitte ein Profil auswählen."), False)
+            return
+        gname = SL_GAMES[self._gid()]["name"]
+        p, _ = QFileDialog.getSaveFileName(self, tr("Exportieren …"),
+                                           os.path.join(_documents_dir(), _safe_name("%s - %s" % (gname, name)) + ".tttprofile"),
+                                           "TimeTaskTweak-Profil (*.tttprofile)")
+        if not p:
+            return
+        try:
+            sl_export(self._gid(), name, p)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        self._msg(tr("Profil exportiert: %s") % p)
+
+    def _import(self):
+        p, _ = QFileDialog.getOpenFileName(self, tr("Importieren …"), _documents_dir(),
+                                           "TimeTaskTweak-Profil (*.tttprofile);;*.*")
+        if not p:
+            return
+        try:
+            gid, name = sl_import(p)
+        except Exception as e:
+            self._msg(str(e), False)
+            return
+        self.cmb_game.setCurrentIndex(list(SL_GAMES).index(gid))
+        self._reload()
+        self._msg(tr("Profil „%s“ importiert.") % name)
 
     def _open_dir(self):
         d = os.path.join(SL_DIR, self._gid())
@@ -4084,9 +4791,11 @@ class Updater(QObject):
             self._msg(tr("Update-Prüfung fehlgeschlagen (kein Internet oder GitHub nicht erreichbar)."))
 
     def _on_latest(self, info, manual):
-        if _ver_tuple(info["version"]) <= _ver_tuple(APP_VERSION):
+        remote, local = _ver_tuple(info["version"]), _ver_tuple(APP_VERSION)
+        # Eine Beta (z. B. 6.4 beta) bekommt das offizielle Release derselben Nummer (6.4) als Update angeboten
+        if remote < local or (remote == local and not APP_BETA):
             if manual:
-                self._msg(tr("Du hast die neueste Version (V%s).") % APP_VERSION)
+                self._msg(tr("Du hast die neueste Version (V%s).") % VERSION_LABEL)
             return
         if not UPDATER_ENABLED:
             self._msg(tr("Update verfügbar: V%s") % info["version"])
@@ -4150,6 +4859,8 @@ class Updater(QObject):
     # --- Patch Notes der aktuellen Version ---
     def whats_new_check(self, force=False):
         last = _reg_get("LastVersion")
+        if APP_BETA and not force:
+            return                           # Beta: es gibt noch kein Release mit Patch Notes
         if not force:
             if last == APP_VERSION:
                 return
@@ -4194,7 +4905,7 @@ class TrayIcon(QSystemTrayIcon):
     def __init__(self, overlay, app):
         super().__init__(make_tray_icon(), app)
         self.overlay = overlay
-        self.setToolTip("TimeTaskTweak V%s" % APP_VERSION)
+        self.setToolTip("TimeTaskTweak V%s" % VERSION_LABEL)
         self.menu = QMenu()
         self.act_toggle = QAction(self.menu)
         self.act_toggle.triggered.connect(overlay.toggle_visible)
@@ -4235,6 +4946,11 @@ def main():
     monitor = InputMonitor()
     monitor.start()
     app.aboutToQuit.connect(monitor.stop)
+
+    global GAME_BOOST
+    GAME_BOOST = GameBoost()
+    GAME_BOOST.start()
+    app.aboutToQuit.connect(GAME_BOOST.stop)
 
     overlay = Overlay(monitor, app)
     app.aboutToQuit.connect(overlay.net.stop)

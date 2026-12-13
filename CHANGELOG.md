@@ -3,6 +3,26 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.4
+[de]
+- Neu: Spielmodus (Tweaks › Spielmodus, ⚙ für die Liste): Solange ein Spiel läuft, bekommen Hintergrundprogramme (OneDrive, Browser, Spotify, Launcher …) eine niedrigere Priorität. Nach dem Spiel wird alles automatisch zurückgesetzt. Nichts wird beendet.
+- Neu: Latenz-Verlauf (📈 im Overlay): Maus, Tastatur und Ping der letzten 5–60 Minuten als Diagramm, Ausreißer rot markiert, Export als CSV.
+- Neu: Setting Locker – Profile als Datei exportieren und importieren (z. B. zum Teilen mit Freunden).
+- Neu: Setting Locker unterstützt jetzt auch Apex Legends, Overwatch 2 und Rainbow Six Siege (automatische Erkennung; Hinweise, wo die Cloud Werte überschreiben kann).
+- Neu: Alle Tweaks mit einem Klick sichern (💾) und wiederherstellen (↺). Sicherungen liegen unter Dokumente\TimeTaskTweak\Tweak-Backups.
+[en]
+- New: Game mode (Tweaks › Game mode, ⚙ for the list): while a game is running, background programs (OneDrive, browsers, Spotify, launchers …) get a lower priority. Everything is restored automatically after the game. Nothing is closed.
+- New: Latency history (📈 in the overlay): mouse, keyboard and ping of the last 5–60 minutes as a chart, spikes marked red, CSV export.
+- New: Setting Locker – export and import profiles as a file (e.g. to share with friends).
+- New: Setting Locker now also supports Apex Legends, Overwatch 2 and Rainbow Six Siege (auto-detect; notes where the cloud may overwrite values).
+- New: back up (💾) and restore (↺) all tweaks with one click. Backups are stored in Documents\TimeTaskTweak\Tweak-Backups.
+[ru]
+- Новое: Игровой режим (Твики › Игровой режим, ⚙ для списка): пока запущена игра, фоновые программы (OneDrive, браузеры, Spotify, лаунчеры …) получают пониженный приоритет. После игры всё автоматически возвращается. Ничего не закрывается.
+- Новое: История задержек (📈 в оверлее): мышь, клавиатура и пинг за последние 5–60 минут в виде графика, выбросы отмечены красным, экспорт в CSV.
+- Новое: Setting Locker – экспорт и импорт профилей в файл (например, чтобы поделиться с друзьями).
+- Новое: Setting Locker теперь поддерживает Apex Legends, Overwatch 2 и Rainbow Six Siege (автоопределение; подсказки, где облако может перезаписать значения).
+- Новое: сохранение (💾) и восстановление (↺) всех твиков одним кликом. Резервные копии лежат в Документы\TimeTaskTweak\Tweak-Backups.
+
 ## V6.3
 [de]
 - Neu: Setting Locker (Tweaks › 🔒 Setting Locker): Grafik-Einstellungen und Tastenbelegung für Fortnite, Counter-Strike 2, VALORANT und Call of Duty: Warzone als Profile speichern und mit einem Klick wechseln. Vor jedem Anwenden wird der aktuelle Stand automatisch gesichert. Installierte Spiele und ihre Einstellungen (Auflösung, FPS-Limit, Grafikstufen, Empfindlichkeit, Tastenbelegung) werden automatisch erkannt und angezeigt. Fortnite: Maus und Tasten lassen sich per Sperre (Experiment) gegen das Überschreiben aus dem Epic-Konto schützen.

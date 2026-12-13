@@ -1,4 +1,4 @@
-# TimeTaskTweak 6.3
+# TimeTaskTweak 6.4
 
 Kleines Always-on-top-Overlay für Windows, das **Maus-**, **Tastatur-** und **GPU-Latenz** anzeigt – plus Tweaks, mit denen man die Latenz direkt im Programm senken (und wieder zurücksetzen) kann.
 
@@ -22,6 +22,10 @@ Windows SmartScreen oder dein Virenscanner können bei neuen, unsignierten Progr
 - **Updates über GitHub**: sucht beim Start nach neuen Versionen, zeigt die Patch Notes und installiert auf Wunsch direkt
 - **MSI Afterburner** (Schalter unter Tweaks › MSI Afterburner): läuft Afterburner, zeigt das Overlay zusätzlich GPU-Temperatur, -Auslastung, Takt, VRAM, Lüfter, Power, FPS und CPU-Werte (nur lesend; welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest). Über ⚙ lässt sich Afterburner mit TimeTaskTweak starten und bei jedem Start ein Afterburner-Profil (1–5) laden
 - **Setting Locker** (Tweaks › 🔒 Setting Locker): Grafik-Einstellungen und Tastenbelegung für Fortnite, CS2, VALORANT und Warzone als Profile speichern und schnell wechseln. Profile liegen unter Dokumente\TimeTaskTweak\Setting Locker und bleiben auch nach einer Deinstallation erhalten.
+- **Setting Locker** unterstützt außerdem Apex Legends, Overwatch 2 und Rainbow Six Siege; Profile lassen sich als Datei exportieren und importieren
+- **Spielmodus** (Tweaks › Spielmodus, ⚙ für die Liste): senkt während eines Spiels die Priorität von Hintergrundprogrammen und setzt sie danach automatisch zurück
+- **Latenz-Verlauf** (📈): Maus, Tastatur und Ping der letzten 5–60 Minuten als Diagramm, mit CSV-Export
+- **Tweaks sichern/wiederherstellen** (💾 / ↺): alle Schalterstellungen in einer Datei unter Dokumente\TimeTaskTweak\Tweak-Backups
 - Läuft im Hintergrund mit Symbol im Infobereich; ✕ blendet das Overlay nur aus
 - **Tweaks** (Knopf „Tweaks ▾“): jeder Tweak ist ein eigener Schalter – **rot = aus, grün = an** – mit Sicherung der Originalwerte; beim **Darüberfahren mit der Maus** erklärt ein Hover-Text genau, was der Schalter ändert und was „aus“ bewirkt; „Alle an“ / „Alle aus“ für alles auf einmal:
   - Mausbeschleunigung aus, schnellste Tastaturwiederholung, Spielmodus an, Game-DVR aus
@@ -50,7 +54,7 @@ build.bat
 
 Erzeugt `dist\TimeTaskTweak.exe` und – falls [Inno Setup 6](https://jrsoftware.org/isdl.php) installiert ist – `installer_output\TimeTaskTweak_Installer.exe`.
 
-Beim Pushen eines Tags wie `v6.3` baut GitHub Actions beides automatisch und legt es als Release ab.
+Beim Pushen eines Tags wie `v6.4` baut GitHub Actions beides automatisch und legt es als Release ab.
 
 ## Lizenz
 
