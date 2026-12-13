@@ -520,6 +520,8 @@ TR.update({
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
     'Maus': ('Mouse', 'Мышь'),
+    'Hinweis: Maus und Tasten übernimmt Fortnite aus deinem Epic-Konto, nicht aus dem Profil.': ('Note: Fortnite takes mouse and keybinds from your Epic account, not from the profile.', 'Примечание: мышь и клавиши Fortnite берёт из аккаунта Epic, а не из профиля.'),
+    'Hinweis: Die Tastenbelegung übernimmt VALORANT aus deinem Riot-Konto.': ('Note: VALORANT takes keybinds from your Riot account.', 'Примечание: раскладку VALORANT берёт из аккаунта Riot.'),
     'Bei CS2 auch Steam komplett beenden.': ('For CS2, also quit Steam completely.', 'Для CS2 также полностью закройте Steam.'),
     'Datei konnte nicht geschrieben werden: %s': ('Could not write file: %s', 'Не удалось записать файл: %s'),
     'Bitte zuerst das Spiel schließen.': ('Please close the game first.', 'Сначала закройте игру.'),
@@ -546,6 +548,7 @@ TR.update({
 })
 
 TR.update({
+    'Grafik wird zuverlässig angewendet. Maus und Tasten lädt Fortnite beim Login aus deinem Epic-Konto (Cloud) – sie werden gesichert und angezeigt, aber Fortnite überschreibt sie beim Start mit den Werten deines Kontos.': ("Graphics are applied reliably. Fortnite loads mouse and keybinds from your Epic account (cloud) on login – they are backed up and shown, but Fortnite overwrites them on start with your account's values.", 'Графика применяется надёжно. Мышь и клавиши Fortnite загружает при входе из аккаунта Epic (облако) – они сохраняются и показываются, но Fortnite перезаписывает их при запуске значениями аккаунта.'),
     'Grafik, Maus und Tastenbelegung werden lokal gesichert (ClientSettings.Sav). Fortnite gleicht diese Datei zusätzlich mit deinem Epic-Konto ab – falls nach dem Anwenden alte Tasten auftauchen, im Spiel einmal speichern.': ('Graphics, mouse and keybinds are backed up locally (ClientSettings.Sav). Fortnite also syncs this file with your Epic account – if old keys show up after applying, save once in the game.', 'Графика, мышь и раскладка сохраняются локально (ClientSettings.Sav). Fortnite также синхронизирует этот файл с аккаунтом Epic – если после применения появятся старые клавиши, сохраните настройки в игре.'),
     'Grafik und Mausempfindlichkeit werden lokal gesichert. Die Tastenbelegung speichert Riot im Konto (Cloud); lokal liegt nur eine Kopie (BackupKeybinds.json) – sie wird angezeigt und gesichert, beim Login kann Riot sie aber überschreiben.': ('Graphics and mouse sensitivity are backed up locally. Riot stores keybinds in your account (cloud); only a local copy exists (BackupKeybinds.json) – it is shown and backed up, but Riot may overwrite it on login.', 'Графика и чувствительность мыши сохраняются локально. Раскладку Riot хранит в аккаунте (облако); локально есть только копия (BackupKeybinds.json) – она показывается и сохраняется, но Riot может перезаписать её при входе.'),
     'Gesichert wird der komplette Ordner „players“ (Grafik, Maus, Tastenbelegung – auch die nicht lesbaren Binärdateien). Activision gleicht einen Teil zusätzlich mit deinem Konto ab.': ('The complete “players” folder is backed up (graphics, mouse, keybinds – including the unreadable binary files). Activision also syncs part of it with your account.', 'Сохраняется вся папка «players» (графика, мышь, раскладка – включая нечитаемые двоичные файлы). Часть Activision также синхронизирует с аккаунтом.'),
@@ -2421,7 +2424,7 @@ SL_GAMES = {
                   "FortniteClient-Win64-Shipping_BE.exe", "FortniteClient-Win64-Shipping_EAC.exe", "FortniteLauncher.exe"],
         "roots": lambda: [("fn", d) for d in [_local("FortniteGame", "Saved", "Config")] if os.path.isdir(d)],
         "patterns": ["GameUserSettings.ini", "Input.ini", "Game.ini", "Engine.ini", "ClientSettings.Sav"],
-        "note": "Grafik, Maus und Tastenbelegung werden lokal gesichert (ClientSettings.Sav). Fortnite gleicht diese Datei zusätzlich mit deinem Epic-Konto ab – falls nach dem Anwenden alte Tasten auftauchen, im Spiel einmal speichern.",
+        "note": "Grafik wird zuverlässig angewendet. Maus und Tasten lädt Fortnite beim Login aus deinem Epic-Konto (Cloud) – sie werden gesichert und angezeigt, aber Fortnite überschreibt sie beim Start mit den Werten deines Kontos.",
     },
     "cs2": {
         "name": "Counter-Strike 2",
@@ -3785,7 +3788,12 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
             self._msg(str(e), False)
             return
         self._reload()
-        self._msg(tr("Profil angewendet (%d Dateien). Starte jetzt das Spiel.") % n)
+        extra = ""
+        if self._gid() == "fortnite":
+            extra = "\n" + tr("Hinweis: Maus und Tasten übernimmt Fortnite aus deinem Epic-Konto, nicht aus dem Profil.")
+        elif self._gid() == "valorant":
+            extra = "\n" + tr("Hinweis: Die Tastenbelegung übernimmt VALORANT aus deinem Riot-Konto.")
+        self._msg(tr("Profil angewendet (%d Dateien). Starte jetzt das Spiel.") % n + extra)
 
     def _delete(self):
         name = self._selected()
