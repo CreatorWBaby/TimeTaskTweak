@@ -520,6 +520,9 @@ TR.update({
     'Tastenbelegung': ('Keybinds', 'Раскладка'),
     'Grafik & Steuerung': ('Graphics & controls', 'Графика и управление'),
     'Maus': ('Mouse', 'Мышь'),
+    'Sichtfeld (FOV)': ('Field of view (FOV)', 'Поле зрения (FOV)'),
+    'Fahrzeug-Empfindlichkeit': ('Vehicle sensitivity', 'Чувствительность в транспорте'),
+    'Gesichert in Binärdateien': ('Saved in binary files', 'Сохранено в двоичных файлах'),
     'Mausbeschleunigung': ('Mouse acceleration', 'Ускорение мыши'),
     'Empfindlichkeit X': ('Sensitivity X', 'Чувствительность X'),
     'Empfindlichkeit Y': ('Sensitivity Y', 'Чувствительность Y'),
@@ -536,6 +539,12 @@ TR.update({
     'Im Profil gespeichert:': ('Saved in profile:', 'Сохранено в профиле:'),
     'Aktuelle Einstellungen (automatisch ausgelesen):': ('Current settings (detected automatically):', 'Текущие настройки (определены автоматически):'),
     'Aktuelle anzeigen': ('Show current', 'Показать текущие'),
+})
+
+TR.update({
+    'Grafik, Maus und Tastenbelegung werden lokal gesichert (ClientSettings.Sav). Fortnite gleicht diese Datei zusätzlich mit deinem Epic-Konto ab – falls nach dem Anwenden alte Tasten auftauchen, im Spiel einmal speichern.': ('Graphics, mouse and keybinds are backed up locally (ClientSettings.Sav). Fortnite also syncs this file with your Epic account – if old keys show up after applying, save once in the game.', 'Графика, мышь и раскладка сохраняются локально (ClientSettings.Sav). Fortnite также синхронизирует этот файл с аккаунтом Epic – если после применения появятся старые клавиши, сохраните настройки в игре.'),
+    'Grafik und Mausempfindlichkeit werden lokal gesichert. Die Tastenbelegung speichert Riot im Konto (Cloud); lokal liegt nur eine Kopie (BackupKeybinds.json) – sie wird angezeigt und gesichert, beim Login kann Riot sie aber überschreiben.': ('Graphics and mouse sensitivity are backed up locally. Riot stores keybinds in your account (cloud); only a local copy exists (BackupKeybinds.json) – it is shown and backed up, but Riot may overwrite it on login.', 'Графика и чувствительность мыши сохраняются локально. Раскладку Riot хранит в аккаунте (облако); локально есть только копия (BackupKeybinds.json) – она показывается и сохраняется, но Riot может перезаписать её при входе.'),
+    'Gesichert wird der komplette Ordner „players“ (Grafik, Maus, Tastenbelegung – auch die nicht lesbaren Binärdateien). Activision gleicht einen Teil zusätzlich mit deinem Konto ab.': ('The complete “players” folder is backed up (graphics, mouse, keybinds – including the unreadable binary files). Activision also syncs part of it with your account.', 'Сохраняется вся папка «players» (графика, мышь, раскладка – включая нечитаемые двоичные файлы). Часть Activision также синхронизирует с аккаунтом.'),
 })
 
 
@@ -2369,13 +2378,12 @@ def _cs2_roots():
 
 
 def _cod_roots():
+    """Neuere CoD-Teile (Warzone ab 2024) speichern unter AppData\\Local\\Activision, ältere unter Dokumente."""
     docs = _documents_dir()
-    out = []
-    for name in ("Call of Duty", "Call of Duty Modern Warfare"):
-        d = os.path.join(docs, name, "players")
-        if os.path.isdir(d):
-            out.append((name.replace(" ", "_"), d))
-    return out
+    cands = [("Activision_Call_of_Duty", _local("Activision", "Call of Duty", "players"))]
+    for name in ("Call of Duty", "Call of Duty Modern Warfare", "Call of Duty HQ"):
+        cands.append((name.replace(" ", "_"), os.path.join(docs, name, "players")))
+    return [(k, d) for k, d in cands if os.path.isdir(d)]
 
 
 # Pro Spiel: Anzeigename, Prozessnamen, Ordner-Finder -> [(Schlüssel, Ordner)], Dateimuster, Hinweis
@@ -2406,7 +2414,7 @@ SL_GAMES = {
         "procs": ["cod.exe", "ModernWarfare.exe", "BlackOps6.exe"],
         "roots": _cod_roots,
         "patterns": ["*"],
-        "note": "Gesichert wird der Ordner „players“ (Grafik, Steuerung, Tastenbelegung). Ein Teil der Einstellungen liegt bei Activision im Konto.",
+        "note": "Gesichert wird der komplette Ordner „players“ (Grafik, Maus, Tastenbelegung – auch die nicht lesbaren Binärdateien). Activision gleicht einen Teil zusätzlich mit deinem Konto ab.",
     },
 }
 SL_DIR = os.path.join(_documents_dir(), "TimeTaskTweak", "Setting Locker")
@@ -2752,17 +2760,27 @@ def sl_detect(gid, base=None):
             groups.append(("Tastenbelegung", sorted(((k.upper(), v) for k, v in keys.items()), key=lambda x: x[1])[:40]))
     elif gid == "warzone":
         d = {}
-        for name, path in files:
-            if name.endswith(".cst") or name.startswith("options") or name.startswith("config"):
-                d.update(_parse_cst(_read_text(path)))
-        pat = re.compile(r"(Resolution|DisplayMode|FullScreen|Refresh|FrameRate|Fps|VSync|Texture|Shadow|"
-                         r"Upscal|AntiAlias|Reflex|Fov|FOV|Sensitivity|DLSS|FSR|Render)", re.I)
-        g = [(k, v) for k, v in d.items() if pat.search(k) and v and len(v) < 40][:30]
+        # Text-Einstellungen (s.*.txt = System/Grafik, g.*.txt = Spiel/Maus); neueste CoD-Version zuletzt
+        txt = [(n, p) for n, p in files if n.endswith(".cst") or re.search(r"\.txt\d?$", n)]
+        txt.sort(key=lambda x: (re.findall(r"cod(\d+)", x[0]) or ["0"])[0])
+        for name, path in txt:
+            d.update(_parse_cst(_read_text(path)))
+        cur = [("Resolution", "Auflösung"), ("DisplayMode", "Anzeigemodus"), ("ResolutionMultiplier", "3D-Auflösung %"),
+               ("VSync", "VSync"), ("MaxFpsInGame", "FPS-Limit"), ("NvidiaReflex", "NVIDIA Reflex"),
+               ("DLSSMode", "DLSS"), ("AMDSuperResolution2Quality", "FSR"), ("TextureQuality", "Texturen"),
+               ("ShadowQuality", "Schatten")]
+        g = [(lab, d[k]) for k, lab in cur if d.get(k)]
         if g:
-            groups.append(("Grafik & Steuerung", g))
-        nb = sum(1 for k in d if re.search(r"bind|key", k, re.I))
-        if nb:
-            groups.append(("Steuerung", [("Tastenbelegungen", str(nb))]))
+            groups.append(("Grafik", g))
+        mouse = [("ADSSensitivity", "Empfindlichkeit beim Zielen"), ("MouseAcceleration", "Mausbeschleunigung"),
+                 ("MouseInvertPitch", "Maus invertiert"), ("Fov", "Sichtfeld (FOV)"),
+                 ("MouseLandSensitivityMultiplier", "Fahrzeug-Empfindlichkeit")]
+        m = [(lab, d[k]) for k, lab in mouse if d.get(k)]
+        if m:
+            groups.append(("Maus", m))
+        n_bin = sum(1 for n, _p in files if re.search(r"\.b\d?$", n))
+        if n_bin:
+            groups.append(("Tastenbelegung", [("Gesichert in Binärdateien", str(n_bin))]))
     n = len(files)
     groups.append(("Dateien", [("Gefundene Einstellungsdateien", str(n))]))
     return groups
