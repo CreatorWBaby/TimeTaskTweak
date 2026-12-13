@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.7.1"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.7.2"
+APP_BETA = True          # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -424,6 +424,8 @@ TR.update({
     "unbekannt": ("unknown", "неизвестно"),
     "intern / PS/2": ("internal / PS/2", "встроенная / PS/2"),
     "halte 2 Tasten zugleich …": ("hold 2 keys at once …", "зажмите 2 клавиши сразу …"),
+    " · laut Gerät": (" · from device", " · по данным устройства"),
+    " · gemessen": (" · measured", " · измерено"),
     "Overlay anzeigen": ("Show overlay", "Показать оверлей"),
     "Overlay ausblenden": ("Hide overlay", "Скрыть оверлей"),
     "Beenden": ("Quit", "Выход"),
@@ -1001,7 +1003,11 @@ def _device_path(hdev):
 
 def _device_conn_type(hdev):
     """Verbindungsart eines Raw-Input-Geräts aus dem Gerätepfad (USB / Bluetooth / intern)."""
-    path = _device_path(hdev)
+    return _conn_from_path(_device_path(hdev))
+
+
+def _conn_from_path(path):
+    path = (path or "").upper()
     if "BTHENUM" in path or "BTHLE" in path or "00001124-0000-1000-8000-00805F9B34FB" in path \
             or "{00001812-" in path:
         return "Bluetooth"
@@ -1010,6 +1016,188 @@ def _device_conn_type(hdev):
     if "ACPI" in path or "PNP0303" in path or "I8042" in path:
         return tr("intern / PS/2")
     return ""
+
+
+# ---------------------------------------------------------------------------
+# V6.7.2: Abfragerate direkt aus dem USB-Gerät
+# ---------------------------------------------------------------------------
+# Eine Tastatur meldet nur, wenn sich etwas ändert. Den Takt aus Tipp-Abständen zu schätzen klappt nur,
+# wenn man mehrere Tasten fast gleichzeitig drückt, und hängt von PC, Tippweise und Tastatur ab.
+# Bei USB-Geräten (auch Funk-Empfängern) steht der Takt, mit dem Windows das Gerät abfragt, im
+# Endpunkt-Deskriptor (bInterval). Den liest TimeTaskTweak ohne Adminrechte über den USB-Hub aus:
+# genau, sofort und ohne dass man tippen muss.
+_cm = ctypes.WinDLL("cfgmgr32")
+_k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_cm.CM_Locate_DevNodeW.argtypes = [ctypes.POINTER(wt.DWORD), wt.LPCWSTR, wt.ULONG]
+_cm.CM_Get_Parent.argtypes = [ctypes.POINTER(wt.DWORD), wt.DWORD, wt.ULONG]
+_cm.CM_Get_Device_IDW.argtypes = [wt.DWORD, wt.LPWSTR, wt.ULONG, wt.ULONG]
+_cm.CM_Get_DevNode_Registry_PropertyW.argtypes = [wt.DWORD, wt.ULONG, ctypes.POINTER(wt.ULONG), ctypes.c_void_p,
+                                                   ctypes.POINTER(wt.ULONG), wt.ULONG]
+_cm.CM_Get_Device_Interface_List_SizeW.argtypes = [ctypes.POINTER(wt.ULONG), ctypes.c_void_p, wt.LPCWSTR, wt.ULONG]
+_cm.CM_Get_Device_Interface_ListW.argtypes = [ctypes.c_void_p, wt.LPCWSTR, wt.LPWSTR, wt.ULONG, wt.ULONG]
+_k32.CreateFileW.restype = ctypes.c_void_p
+_k32.CreateFileW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD, ctypes.c_void_p]
+_k32.DeviceIoControl.argtypes = [ctypes.c_void_p, wt.DWORD, ctypes.c_void_p, wt.DWORD, ctypes.c_void_p, wt.DWORD,
+                                 ctypes.POINTER(wt.DWORD), ctypes.c_void_p]
+_k32.CloseHandle.argtypes = [ctypes.c_void_p]
+_GUID_USB_HUB = (ctypes.c_ubyte * 16).from_buffer_copy(
+    struct.pack("<IHH8B", 0xF18A0E88, 0xC30C, 0x11D0, 0x88, 0x15, 0x00, 0xA0, 0xC9, 0x06, 0xBE, 0xD8))
+_USB_SPEED = {0: "Low-Speed", 1: "Full-Speed", 2: "High-Speed", 3: "SuperSpeed"}
+_usb_cache = {}
+_usb_lock = threading.Lock()
+
+
+def _instance_id_from_path(path):
+    r"""'\\?\HID#VID_1B1C&PID_2B07&MI_00&COL01#9&15DBEFDF&0&0000#{GUID}' -> 'HID\VID_...\9&15DBEFDF&0&0000'"""
+    p = path[4:] if path.startswith("\\\\?\\") or path.startswith("\\??\\") else path
+    parts = p.split("#")
+    return "\\".join(parts[:3]) if len(parts) >= 3 else ""
+
+
+def _cm_node(iid):
+    d = wt.DWORD()
+    return d.value if iid and _cm.CM_Locate_DevNodeW(ctypes.byref(d), iid, 0) == 0 else None
+
+
+def _cm_parent(dn):
+    p = wt.DWORD()
+    return p.value if _cm.CM_Get_Parent(ctypes.byref(p), dn, 0) == 0 else None
+
+
+def _cm_id(dn):
+    b = ctypes.create_unicode_buffer(512)
+    return b.value.upper() if _cm.CM_Get_Device_IDW(dn, b, 512, 0) == 0 else ""
+
+
+def _device_group(path):
+    """Ein physisches Gerät meldet sich oft über mehrere HID-Kanäle (z. B. 6-Tasten- und N-Tasten-Kanal
+    einer Gaming-Tastatur). Schlüssel = gemeinsames übergeordnetes Gerät, damit alle Kanäle zusammen zählen."""
+    try:
+        dn = _cm_node(_instance_id_from_path(path))
+        par = _cm_parent(dn) if dn else None
+        if par:
+            pid = _cm_id(par)
+            if pid and not pid.startswith("HTREE"):
+                return pid
+    except Exception:
+        pass
+    return re.sub(r"&COL[0-9A-F]{2}", "", path.upper())
+
+
+def _usb_poll_info(path):
+    """{'hz', 'speed', 'boot_kb'} aus dem USB-Deskriptor des Geräts zu einem Raw-Input-Pfad, sonst None
+    (Bluetooth, PS/2, virtuelle Geräte, Hub nicht lesbar). Ergebnis wird je Pfad gemerkt."""
+    with _usb_lock:
+        if path in _usb_cache:
+            return _usb_cache[path]
+    info = None
+    try:
+        info = _usb_poll_info_uncached(path)
+    except Exception:
+        info = None
+    with _usb_lock:
+        _usb_cache[path] = info
+    return info
+
+
+def _usb_poll_info_uncached(path):
+    iid = _instance_id_from_path(path)
+    m = re.search(r"MI_([0-9A-F]{2})", iid.upper())
+    want_if = int(m.group(1), 16) if m else None
+    dn = _cm_node(iid)
+    usbdev = hub = None
+    while dn:
+        did = _cm_id(dn)
+        if did.startswith("USB\\") and "MI_" not in did:
+            usbdev, hub = dn, _cm_parent(dn)
+            break
+        dn = _cm_parent(dn)
+    if not usbdev or not hub:
+        return None
+    port = wt.DWORD()
+    n = wt.ULONG(4)
+    if _cm.CM_Get_DevNode_Registry_PropertyW(usbdev, 0x1D, None, ctypes.byref(port), ctypes.byref(n), 0) != 0:
+        return None                                   # CM_DRP_ADDRESS = Anschluss am Hub
+    hub_id = _cm_id(hub)
+    sz = wt.ULONG()
+    if _cm.CM_Get_Device_Interface_List_SizeW(ctypes.byref(sz), _GUID_USB_HUB, hub_id, 0) != 0 or sz.value < 2:
+        return None
+    lst = ctypes.create_unicode_buffer(sz.value + 1)
+    if _cm.CM_Get_Device_Interface_ListW(_GUID_USB_HUB, hub_id, lst, sz.value, 0) != 0 or not lst.value:
+        return None
+    h = _k32.CreateFileW(lst.value, 0x40000000, 0x2, None, 3, 0, None)
+    if not h or h == ctypes.c_void_p(-1).value:
+        return None
+    try:
+        ret = wt.DWORD()
+        ci = ctypes.create_string_buffer(2048)
+        struct.pack_into("<I", ci, 0, port.value)
+        if not _k32.DeviceIoControl(h, 0x220448, ci, len(ci), ci, len(ci), ctypes.byref(ret), None):
+            return None                               # IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX
+        speed = ci.raw[23]
+        req = ctypes.create_string_buffer(12 + 4096)
+        struct.pack_into("<IBBHHH", req, 0, port.value, 0x80, 6, 0x0200, 0, 4096)
+        ret2 = wt.DWORD()
+        if not _k32.DeviceIoControl(h, 0x220410, req, len(req), req, len(req), ctypes.byref(ret2), None):
+            return None                               # IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION
+        cfg = req.raw[12:ret2.value]
+    finally:
+        _k32.CloseHandle(h)
+    # Konfigurations-Deskriptor durchgehen: Schnittstellen (Typ 4) und ihre Endpunkte (Typ 5)
+    ifaces = {}
+    cur = None
+    i = 0
+    while i + 2 <= len(cfg):
+        ln, typ = cfg[i], cfg[i + 1]
+        if ln < 2:
+            break
+        if typ == 4 and ln >= 9:
+            cur = (cfg[i + 2], cfg[i + 3])            # Nummer, Alternative
+            ifaces.setdefault(cur, {"cls": cfg[i + 5], "sub": cfg[i + 6], "proto": cfg[i + 7], "ep": []})
+        elif typ == 5 and ln >= 7 and cur is not None:
+            addr, attr, bint = cfg[i + 2], cfg[i + 3], cfg[i + 6]
+            if addr & 0x80 and attr & 3 == 3:         # Interrupt-IN
+                ifaces[cur]["ep"].append(bint)
+        i += ln
+    cands = [(k, v) for k, v in ifaces.items() if k[1] == 0 and v["ep"] and v["cls"] == 3]
+    if want_if is not None:
+        cands = [(k, v) for k, v in cands if k[0] == want_if] or cands
+    if not cands:
+        return None
+    _, iface = cands[0]
+    bint = max(1, iface["ep"][0])
+    if speed >= 2:                                    # High/SuperSpeed: 2^(b-1) x 125 µs
+        hz = 8000.0 / (1 << min(15, bint - 1))
+    else:                                             # Low/Full-Speed: ms, Windows rundet auf 2er-Potenz ab
+        p = 1
+        while p * 2 <= min(bint, 32):
+            p *= 2
+        if speed == 0:
+            p = max(p, 8)
+        hz = 1000.0 / p
+    return {"hz": hz, "speed": _USB_SPEED.get(speed, ""),
+            "boot_kb": iface["sub"] == 1 and iface["proto"] == 1}
+
+
+def _raw_keyboards():
+    """Pfade aller Raw-Input-Tastaturen (ohne virtuelle Geräte ohne Hersteller-ID)."""
+    class RIDL(ctypes.Structure):
+        _fields_ = [("h", ctypes.c_void_p), ("t", wt.DWORD)]
+    out = []
+    try:
+        n = wt.UINT(0)
+        user32.GetRawInputDeviceList(None, ctypes.byref(n), ctypes.sizeof(RIDL))
+        arr = (RIDL * (n.value + 4))()
+        n = wt.UINT(n.value + 4)
+        cnt = user32.GetRawInputDeviceList(arr, ctypes.byref(n), ctypes.sizeof(RIDL))
+        for d in arr[:max(0, cnt)]:
+            if d.t == 1:
+                p = _device_path(d.h or 0)
+                if "VID_" in p or "VID&" in p:
+                    out.append(p)
+    except Exception:
+        pass
+    return out
 
 
 class InputMonitor:
@@ -1028,7 +1216,10 @@ class InputMonitor:
         self.kdev = {}                   # hDevice -> deque[(zeit_ns, abstand_ms)]
         self._last_kt = {}               # hDevice -> Zeit des letzten Tastenereignisses
         self._kconn = {}                 # hDevice -> Verbindungsart
-        self._kheld = {}                 # hDevice -> gerade gedrückte Tasten (Wiederholungen erkennen)
+        self._kheld = {}                 # Gerät -> gerade gedrückte Tasten (Wiederholungen erkennen)
+        self._kgrp = {}                  # hDevice -> physisches Gerät (alle HID-Kanäle einer Tastatur)
+        self._kpath = {}                 # physisches Gerät -> Gerätepfad (für den USB-Deskriptor)
+        self._kb_list = (0.0, [])        # (Zeit, Pfade) der angeschlossenen Tastaturen
         self._mconn = {}                 # hDevice -> (Verbindungsart, VID:PID)
         self._sensor = None              # hDevice der Maus, die gerade gemessen wird
         self._mhist = deque()            # (zeit_ns, schätzwert_ms) der letzten 10 s
@@ -1173,30 +1364,81 @@ class InputMonitor:
             lines.append("")
         return "\n".join(lines)
 
+    def _keyboards(self):
+        """Angeschlossene Tastaturen (Pfade), alle 10 s neu gelesen."""
+        t, lst = self._kb_list
+        if time.monotonic() - t > 10.0:
+            lst = _raw_keyboards()
+            self._kb_list = (time.monotonic(), lst)
+        return lst
+
     def key_stat(self):
-        """Tastatur als Ganzes: Abfrage-Takt aus den Abständen echter Tastenereignisse eines Geräts
-        (siehe _estimate_key_hz). Es zählt das Gerät mit den meisten Ereignissen (die echte Tastatur);
-        der Wert wird gehalten, wenn gerade nichts getippt wird.
-        Rückgabe: (ms, Hz, Anzahl, live, Verbindung, sicher) oder None. sicher=False: nur Untergrenze."""
+        """Tastatur als Ganzes.
+        V6.7.2: Bei USB-Tastaturen (auch Funk-Empfängern) kommt die Abfragerate aus dem USB-Gerät selbst
+        (Endpunkt-Deskriptor), genau und ohne Tippen. Gemessen (siehe _estimate_key_hz) wird nur noch bei
+        Bluetooth/PS/2 oder wenn die Tastatur nachweislich langsamer sendet, als Windows sie abfragt.
+        Es zählt das Gerät, auf dem zuletzt getippt wurde, sonst die angeschlossene Tastatur.
+        Rückgabe: (ms, Hz, Anzahl, live, Verbindung, sicher, Quelle) oder None. sicher=False: nur Untergrenze.
+        Quelle: "usb" (Gerät) oder "mess" (Messung)."""
         cutoff = time.perf_counter_ns() - int(60.0 * 1e9)
         with self.lock:
-            streams = [(dev, [dt for (t, dt) in dq if t >= cutoff]) for dev, dq in self.kdev.items()]
+            streams = [(g, [dt for (t, dt) in dq if t >= cutoff]) for g, dq in self.kdev.items()]
             conns = dict(self._kconn)
-        streams = [(dev, data) for dev, data in streams if len(data) >= 8]
+            paths = dict(self._kpath)
+            lastkt = dict(self._last_kt)
+        g = None
+        data = []
+        live = [(g2, d2) for g2, d2 in streams if d2]
+        if live:
+            g, data = max(live, key=lambda x: len(x[1]))
+        elif lastkt:
+            g = max(lastkt, key=lastkt.get)                 # zuletzt benutzte Tastatur
+        path = paths.get(g) if g else None
+        if path is None:
+            path = self._pick_keyboard()
+        usb = _usb_poll_info(path) if path else None
+        conn = conns.get(g, "") if g else (_conn_from_path(path) if path else "")
+        meas = _estimate_key_hz(data) if len(data) >= 8 else (None, False)
         best = None
-        if streams:
-            dev, data = max(streams, key=lambda x: len(x[1]))
-            hz, sure = _estimate_key_hz(data)
-            if hz:
-                best = (1000.0 / hz, hz, len(data), True, conns.get(dev, ""), sure)
-                prev = self._last.get("key")
-                if not sure and prev and prev[5] and prev[4] == best[4]:
-                    best = prev[:3] + (True,) + prev[4:]   # sicherer Wert von vorhin bleibt stehen
+        if usb:
+            hz, src = usb["hz"], "usb"
+            conn = "USB" + (" " + usb["speed"] if usb["speed"] else "")
+            if meas[0] and meas[1] and len(data) >= 20 and meas[0] < hz * 0.9:
+                hz, src = meas[0], "mess"                     # Tastatur sendet seltener als abgefragt
+            best = (1000.0 / hz, hz, len(data), True, conn, True, src)
+        elif meas[0]:
+            best = (1000.0 / meas[0], meas[0], len(data), True, conn, meas[1], "mess")
+            prev = self._last.get("key")
+            if not meas[1] and prev and prev[5] and prev[4] == best[4] and prev[6] == "mess":
+                best = prev[:3] + (True,) + prev[4:]       # sicherer Wert von vorhin bleibt stehen
         if best:
             self._last["key"] = best
             return best
         last = self._last.get("key")
-        return (last[0], last[1], last[2], False, last[4], last[5]) if last else None
+        return (last[0], last[1], last[2], False) + tuple(last[4:]) if last else None
+
+    def _pick_keyboard(self):
+        """Noch nichts getippt: die angeschlossene USB-Tastatur wählen. Bevorzugt Geräte mit
+        Tastatur-Schnittstelle nach USB-Standard und mehreren Tastatur-Kanälen; die Maus, die gerade
+        gemessen wird, nur, wenn es sonst keine gibt (viele Mäuse melden sich auch als Tastatur)."""
+        kbs = self._keyboards()
+        if not kbs:
+            return None
+        mouse_ids = set()
+        with self.lock:
+            for dev, (_, vp) in self._mconn.items():
+                if vp and dev == self._sensor:
+                    mouse_ids.add(vp)
+        groups = {}
+        for p in kbs:
+            groups.setdefault(_device_group(p), []).append(p)
+        def rank(item):
+            g, ps = item
+            info = _usb_poll_info(ps[0])
+            return (bool(info), _vidpid_from_path(ps[0]) not in mouse_ids,
+                    bool(info and info["boot_kb"]), len(ps))
+        g, ps = max(groups.items(), key=rank)
+        return ps[0]
 
     def _stat(self, dq, window_s, min_n, key):
         """(median_ms, Hz, Anzahl, live). live=False: keine neuen Daten, letzter Wert."""
@@ -1270,8 +1512,21 @@ class InputMonitor:
                 return
             key = (k.MakeCode, k.Flags & 0x06)               # Scancode + E0/E1-Präfix
             up = bool(k.Flags & 0x01)
-            if dev not in self._kconn:
-                self._kconn[dev] = _device_conn_type(dev)
+            g = self._kgrp.get(dev)
+            if g is None:
+                # V6.7.2: Gaming-Tastaturen melden über mehrere HID-Kanäle (z. B. 6-Tasten- und
+                # N-Tasten-Kanal). Bisher zählte jeder Kanal einzeln und die Abstände waren falsch.
+                path = _device_path(dev)
+                if not ("VID_" in path or "VID&" in path) and "BTH" not in path and "ACPI" not in path \
+                        and "I8042" not in path and "PNP03" not in path:
+                    self._kgrp[dev] = ""                     # virtuelle Tastatur (Software)
+                    return
+                g = self._kgrp[dev] = _device_group(path) or str(dev)
+                self._kpath[g] = path
+                self._kconn[g] = _device_conn_type(dev)
+            if not g:
+                return
+            dev = g
             held = self._kheld.setdefault(dev, {})           # Taste -> Zeit des letzten Ereignisses
             if up:
                 held.pop(key, None)
@@ -5586,11 +5841,12 @@ class Overlay(RoundedWidget):
             _set_text(self.lbl_mouse, self._row(tr("Maus:"), tr("bewege die Maus …")))
         if k:
             _set_text(self.lbl_key, 
-                self._row(tr("Tastatur:"), "%.1f ms" % k[0],
+                self._row(tr("Tastatur:"), ("%.2f ms" if k[0] < 1 else "%.1f ms") % k[0],
                           "(%s%.0f Hz)%s" % ("" if k[5] else "≥", k[1], "" if k[3] else tr(" · zuletzt"))) +
                 "<br><span style='color:#6b7385; font-size:11px'>%s</span>" %
                 (tr("Verbindung: %s · Abfrage-Verzögerung Ø %.1f ms · max %.1f ms") %
-                 (k[4] or tr("unbekannt"), k[0] / 2.0, k[0])))
+                 ((k[4] or tr("unbekannt")) + (tr(" · laut Gerät") if k[6] == "usb" else tr(" · gemessen")),
+                  k[0] / 2.0, k[0])))
         else:
             _set_text(self.lbl_key, self._row(tr("Tastatur:"), tr("halte 2 Tasten zugleich …")))
         if self.gpu_busy:
@@ -5804,7 +6060,7 @@ class Overlay(RoundedWidget):
         k = self.live.get("key")
         if rows.get("key", True):
             if k:
-                ln = [item(tr("Tastatur"), "%.1f ms" % k[0]), item("", "%s%.0f Hz" % ("" if k[5] else "≥", k[1]))]
+                ln = [item(tr("Tastatur"), ("%.2f ms" if k[0] < 1 else "%.1f ms") % k[0]), item("", "%s%.0f Hz" % ("" if k[5] else "≥", k[1]))]
                 if ext:
                     ln.append(small(tr("Verzögerung Ø %.1f ms") % (k[0] / 2.0)))
                 ln.append(small((k[4] or "") + ("" if k[3] else tr(" · zuletzt"))))
