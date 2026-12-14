@@ -2507,14 +2507,18 @@ def set_autostart(on):
 
 
 def autostart_refresh_path():
-    """Ist Autostart an, aber zeigt auf einen alten Pfad (Programm verschoben), den Pfad still korrigieren."""
+    """Ist Autostart an, zeigt aber auf ein Programm, das es nicht mehr gibt (verschoben), den Pfad still korrigieren."""
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
             cur = str(winreg.QueryValueEx(k, RUN_NAME)[0])
     except OSError:
         return
     want = autostart_command()
-    if cur != want:
+    m = re.match(r'\s*"([^"]+)"', cur)
+    old_exe = m.group(1) if m else cur.split(" --")[0].strip()
+    # Nur korrigieren, wenn das alte Ziel nicht mehr existiert. Sonst würde eine zweite Kopie
+    # (z. B. ein Testordner) den Autostart der installierten Version auf sich umbiegen.
+    if cur != want and not os.path.isfile(old_exe):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, want)
