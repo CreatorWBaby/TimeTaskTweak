@@ -3,6 +3,17 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.8
+[de]
+- Neu: Schalter „🚀 Mit Windows starten“ (in den Einstellungen ⚙ › Allgemein und im Rechtsklick-Menü des Symbols im Infobereich). Er zeigt an, ob TimeTaskTweak beim Windows-Start mitstartet, und schaltet das per Klick ein oder aus. Beim Autostart läuft das Programm ohne Intro direkt im Hintergrund (Infobereich). Keine Administratorrechte nötig.
+- Neu: Der Installer bietet „TimeTaskTweak mit Windows starten“ als Häkchen an (Standard: aus). Bei Updates bleibt die im Programm gewählte Einstellung erhalten; beim Deinstallieren wird der Autostart entfernt.
+[en]
+- New: "🚀 Start with Windows" switch (in Settings ⚙ › General and in the right-click menu of the tray icon). It shows whether TimeTaskTweak starts with Windows and turns that on or off with one click. When started automatically, the program skips the intro and runs in the background (system tray). No administrator rights needed.
+- New: The installer offers "Start TimeTaskTweak with Windows" as a checkbox (default: off). Updates keep the setting chosen in the program; uninstalling removes the autostart.
+[ru]
+- Новое: переключатель «🚀 Запуск с Windows» (в настройках ⚙ › Общие и в меню правой кнопки значка в области уведомлений). Он показывает, запускается ли TimeTaskTweak вместе с Windows, и включает или выключает это одним щелчком. При автозапуске программа без заставки сразу работает в фоне (область уведомлений). Права администратора не нужны.
+- Новое: установщик предлагает флажок «Запускать TimeTaskTweak вместе с Windows» (по умолчанию выключен). При обновлениях сохраняется настройка из программы; при удалении автозапуск убирается.
+
 ## V6.7.3
 [de]
 - Verbessert: Mäuse und Tastaturen mit hoher Abfragerate bis 8000 Hz. Mausberichte werden schneller gelesen (weniger Rechenzeit pro Bericht), damit das Programm auch bei 8000 Berichten pro Sekunde flüssig bleibt.

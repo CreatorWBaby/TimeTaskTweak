@@ -1,4 +1,4 @@
-# TimeTaskTweak 6.7.3
+# TimeTaskTweak 6.8 beta
 
 Kleines Always-on-top-Overlay für Windows, das **Maus-**, **Tastatur-** und **GPU-Latenz** anzeigt – plus Tweaks, mit denen man die Latenz direkt im Programm senken (und wieder zurücksetzen) kann.
 
@@ -32,6 +32,7 @@ Windows SmartScreen oder dein Virenscanner können bei neuen, unsignierten Progr
 - **Werkzeuge** (🧰): Latenz-Verlauf, Netzwerk-Check (Ping/Verlust/Jitter zu Spiele-Rechenzentren), Sensitivity-Umrechner
 - **Gaming-Einstellungen mit einem Klick** inkl. Rückgängig, **Overlay-Design** (Position, Größe, Farben, Werte), Profile als **Text-Code teilen**
 - Läuft im Hintergrund mit Symbol im Infobereich; ✕ blendet das Overlay nur aus
+- **Mit Windows starten** (⚙ Einstellungen › Allgemein oder Rechtsklick aufs Symbol im Infobereich): TimeTaskTweak startet beim Anmelden automatisch im Hintergrund. Der Installer bietet das als Häkchen an (Standard: aus)
 - **Tweaks** (Knopf „Tweaks ▾“): jeder Tweak ist ein eigener Schalter – **rot = aus, grün = an** – mit Sicherung der Originalwerte; beim **Darüberfahren mit der Maus** erklärt ein Hover-Text genau, was der Schalter ändert und was „aus“ bewirkt; „Alle an“ / „Alle aus“ für alles auf einmal:
   - Mausbeschleunigung aus, schnellste Tastaturwiederholung, Spielmodus an, Game-DVR aus
   - Energieplan „Höchstleistung“, USB-Energiesparen aus

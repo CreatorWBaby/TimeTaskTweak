@@ -2,7 +2,7 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.7.3"
+  #define MyAppVersion "6.8"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
@@ -55,6 +55,9 @@ russian.LicenseNotAccepted=Я &отказываюсь (отменить уста
 german.AbTask=MSI Afterburner + RivaTuner einrichten (kostenlos; öffnet die offizielle MSI-Seite, führt durch die Installation und richtet den automatischen Start ein – nötig für FPS, Temperaturen und GPU-Werte)
 english.AbTask=Set up MSI Afterburner + RivaTuner (free; opens the official MSI page, guides you through the installation and sets up the automatic start – needed for FPS, temperatures and GPU values)
 russian.AbTask=Установить MSI Afterburner + RivaTuner (бесплатно; открывает официальную страницу MSI, проводит через установку и настраивает автозапуск – нужно для FPS, температур и данных GPU)
+german.AutostartTask=TimeTaskTweak mit Windows starten (startet beim Anmelden im Hintergrund im Infobereich; jederzeit im Programm abschaltbar)
+english.AutostartTask=Start TimeTaskTweak with Windows (starts in the background in the system tray when you sign in; can be turned off in the program at any time)
+russian.AutostartTask=Запускать TimeTaskTweak вместе с Windows (запускается в фоне в области уведомлений при входе; можно отключить в программе в любой момент)
 german.UninstallName=deinstallieren
 english.UninstallName=uninstall
 russian.UninstallName=удалить
@@ -64,6 +67,8 @@ russian.RevertAsk=Сбросить настройки Windows, изменённ�
 
 [Tasks]
 Name: "abtools"; Description: "{cm:AbTask}"
+; V6.8: Autostart (Standard: aus; bei Updates bleibt die Einstellung aus dem Programm erhalten)
+Name: "autostart"; Description: "{cm:AutostartTask}"; Flags: unchecked
 
 [Files]
 Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -77,6 +82,8 @@ Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstalle
 [Registry]
 ; Gewählte Sprache -> das Programm startet in derselben Sprache
 Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+; Autostart (nur wenn angehakt). Entfernt wird er beim Deinstallieren im [Code], außer bei einem Update.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TimeTaskTweak"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Tasks: autostart
 
 [Run]
 ; Afterburner/RivaTuner: geführte Installation von der MSI-Seite + Start-Aufgaben (eine Windows-Abfrage für Adminrechte)
@@ -92,6 +99,8 @@ begin
 end;
 
 const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  RunApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B3F1C2D4-7A55-4E0B-9C1E-5D2A8F6E1A11}_is1';
 
 var
@@ -127,6 +136,9 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and (SavedLastVersion <> '') then
     RegWriteStringValue(HKCU, 'Software\TimeTaskTweak', 'LastVersion', SavedLastVersion);
+  // Autostart gewählt: eine frühere Deaktivierung im Task-Manager aufheben
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('autostart') then
+    RegDeleteValue(HKCU, RunApprovedKey, 'TimeTaskTweak');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -143,5 +155,11 @@ begin
       DelTree(ExpandConstant('{userappdata}\TimeTaskTweak'), True, True, True);
     end;
     Exec('taskkill', '/IM {#MyAppExeName} /F /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    // Autostart-Eintrag nur bei einer echten Deinstallation entfernen, nicht bei einem Update
+    if ExpandConstant('{param:KEEPTWEAKS|0}') <> '1' then
+    begin
+      RegDeleteValue(HKCU, RunKey, 'TimeTaskTweak');
+      RegDeleteValue(HKCU, RunApprovedKey, 'TimeTaskTweak');
+    end;
   end;
 end;

@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.7.3"
-APP_BETA = False         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.8"
+APP_BETA = True         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -152,6 +152,29 @@ TR = {
     "Alle an": ("All on", "Все вкл."),
     "Alle aus": ("All off", "Все выкл."),
     "msconfig öffnen": ("Open msconfig", "Открыть msconfig"),
+    "Mit Windows starten": ("Start with Windows", "Запускать вместе с Windows"),
+    "Allgemein": ("General", "Общие"),
+    "Ist der Autostart an, startet TimeTaskTweak beim Anmelden ohne Intro im Hintergrund (Symbol im Infobereich, Doppelklick öffnet das Fenster). Die Änderung gilt sofort. Keine Administratorrechte nötig.":
+        ("When autostart is on, TimeTaskTweak starts in the background without the intro when you sign in (tray icon, double-click opens the window). The change applies immediately. No administrator rights needed.",
+         "Если автозапуск включён, TimeTaskTweak при входе запускается в фоне без заставки (значок в области уведомлений, двойной щелчок открывает окно). Изменение применяется сразу. Права администратора не нужны."),
+    "Mit Windows starten: AN": ("Start with Windows: ON", "Запуск с Windows: ВКЛ"),
+    "Mit Windows starten: AUS": ("Start with Windows: OFF", "Запуск с Windows: ВЫКЛ"),
+    "TimeTaskTweak beim Windows-Start automatisch im Hintergrund (Infobereich) starten.":
+        ("Start TimeTaskTweak automatically in the background (system tray) when Windows starts.",
+         "Автоматически запускать TimeTaskTweak в фоне (область уведомлений) при старте Windows."),
+    "Autostart ist an: TimeTaskTweak startet mit Windows im Hintergrund.":
+        ("Autostart is on: TimeTaskTweak starts with Windows in the background.",
+         "Автозапуск включён: TimeTaskTweak запускается вместе с Windows в фоне."),
+    "Autostart ist aus: TimeTaskTweak startet nicht mehr mit Windows.":
+        ("Autostart is off: TimeTaskTweak no longer starts with Windows.",
+         "Автозапуск выключен: TimeTaskTweak больше не запускается вместе с Windows."),
+    "Autostart konnte nicht geändert werden: Zugriff verweigert. Ein Sicherheitsprogramm oder eine Richtlinie blockiert den Autostart-Eintrag.":
+        ("Autostart could not be changed: access denied. A security program or a policy is blocking the autostart entry.",
+         "Не удалось изменить автозапуск: доступ запрещён. Запись автозапуска блокирует защитная программа или политика."),
+    "Autostart konnte nicht geändert werden: %s": ("Autostart could not be changed: %s", "Не удалось изменить автозапуск: %s"),
+    "Autostart konnte nicht geändert werden: Windows hat die Änderung nicht übernommen.":
+        ("Autostart could not be changed: Windows did not apply the change.",
+         "Не удалось изменить автозапуск: Windows не применила изменение."),
     "Autostart-Programme": ("Startup programs", "Автозагрузка"),
     "Als Administrator neu starten (für Admin-Tweaks)": ("Restart as administrator (for admin tweaks)", "Запуск от имени администратора"),
     "Maus bewegen bzw. tippen, damit gemessen wird.": ("Move the mouse or type to take measurements.", "Двигайте мышь или печатайте, чтобы шло измерение."),
@@ -649,7 +672,7 @@ TR.update({
     'Ein- und ausschalten im Spiel mit dem Hotkey (Standard: Strg+Umschalt+F9). Das Overlay ist ein eigenes Fenster über dem Spiel, es greift nicht ins Spiel ein (kein Anti-Cheat-Risiko). Es funktioniert bei Fenster- und randlosem Vollbild. Bei exklusivem Vollbild verdeckt das Spiel jedes fremde Fenster – dann im Spiel auf „Randloses Fenster“ umstellen. FPS kommen aus RivaTuner (wird mit MSI Afterburner installiert).': ('Turn on and off in game with the hotkey (default: Ctrl+Shift+F9). The overlay is a separate window above the game and does not touch the game (no anti-cheat risk). It works in windowed and borderless fullscreen. In exclusive fullscreen the game covers every other window – switch the game to "Borderless window". FPS come from RivaTuner (installed with MSI Afterburner).', 'Включение и выключение в игре горячей клавишей (по умолчанию Ctrl+Shift+F9). Оверлей – отдельное окно поверх игры и не вмешивается в неё (без риска для античита). Работает в оконном и безрамочном режиме. В эксклюзивном полноэкранном режиме игра перекрывает все окна – переключите игру в «Окно без рамки». FPS берутся из RivaTuner (ставится вместе с MSI Afterburner).'),
     'Einbruch': ('Drop', 'Просадка'),
     'Einstellungen': ('Settings', 'Настройки'),
-    'Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen': ('Settings: in-game overlay, design, hotkeys, warnings', 'Настройки: игровой оверлей, оформление, горячие клавиши, предупреждения'),
+    'Einstellungen: Autostart, Ingame-Overlay, Design, Hotkeys, Warnungen': ('Settings: autostart, in-game overlay, design, hotkeys, warnings', 'Настройки: автозапуск, игровой оверлей, оформление, горячие клавиши, предупреждения'),
     'Erweitert (alle gewählten Werte inkl. Afterburner)': ('Extended (all chosen values incl. Afterburner)', 'Расширенный (все выбранные значения, вкл. Afterburner)'),
     'Es gibt nichts rückgängig zu machen.': ('There is nothing to undo.', 'Нечего отменять.'),
     'FPS und 1%-Lows': ('FPS and 1% lows', 'FPS и 1% low'),
@@ -2417,6 +2440,86 @@ def _ttt_get(name, default=""):
 def _ttt_set(name, value):
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\TimeTaskTweak") as k:
         winreg.SetValueEx(k, name, 0, winreg.REG_SZ, str(value))
+
+
+# V6.8: TimeTaskTweak mit Windows starten (Eintrag unter HKCU\...\Run, keine Adminrechte nötig).
+# Windows kann den Eintrag im Task-Manager ("Autostart-Apps") deaktivieren; das steht unter
+# StartupApproved\Run (erstes Byte ungerade = deaktiviert) und wird hier mit berücksichtigt.
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_APPROVED_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+RUN_NAME = "TimeTaskTweak"
+
+
+def autostart_command():
+    if FROZEN:
+        return '"%s" --autostart' % sys.executable
+    exe = sys.executable
+    w = os.path.join(os.path.dirname(exe), "pythonw.exe")
+    if os.path.isfile(w):
+        exe = w
+    return '"%s" "%s" --autostart' % (exe, os.path.abspath(__file__))
+
+
+def autostart_enabled():
+    """True, wenn TimeTaskTweak beim Windows-Start mitstartet (Eintrag vorhanden und nicht deaktiviert)."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            if not str(winreg.QueryValueEx(k, RUN_NAME)[0]).strip():
+                return False
+    except OSError:
+        return False
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_APPROVED_KEY) as k:
+            data = winreg.QueryValueEx(k, RUN_NAME)[0]
+            if isinstance(data, (bytes, bytearray)) and data and data[0] & 1:
+                return False
+    except OSError:
+        pass
+    return True
+
+
+def set_autostart(on):
+    """Autostart ein-/ausschalten. Gibt '' zurück oder eine deutsche/übersetzte Fehlermeldung."""
+    try:
+        if on:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, autostart_command())
+            try:   # eine frühere Deaktivierung im Task-Manager aufheben
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_APPROVED_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                    winreg.DeleteValue(k, RUN_NAME)
+            except FileNotFoundError:
+                pass
+        else:
+            for key in (RUN_KEY, RUN_APPROVED_KEY):
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as k:
+                        winreg.DeleteValue(k, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+    except PermissionError:
+        return tr("Autostart konnte nicht geändert werden: Zugriff verweigert. "
+                  "Ein Sicherheitsprogramm oder eine Richtlinie blockiert den Autostart-Eintrag.")
+    except OSError as e:
+        return tr("Autostart konnte nicht geändert werden: %s") % (e.strerror or e)
+    if autostart_enabled() != bool(on):
+        return tr("Autostart konnte nicht geändert werden: Windows hat die Änderung nicht übernommen.")
+    return ""
+
+
+def autostart_refresh_path():
+    """Ist Autostart an, aber zeigt auf einen alten Pfad (Programm verschoben), den Pfad still korrigieren."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            cur = str(winreg.QueryValueEx(k, RUN_NAME)[0])
+    except OSError:
+        return
+    want = autostart_command()
+    if cur != want:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, want)
+        except OSError:
+            pass
 
 
 def find_afterburner():
@@ -5608,7 +5711,7 @@ class Overlay(RoundedWidget):
         self.tools_menu.addAction("🌐 " + tr("Netzwerk-Check"), lambda: NetCheckDialog(self).show())
         self.tools_menu.addAction("🎯 " + tr("Sensitivity-Umrechner"), lambda: SensDialog(self).show())
         btn_tools.clicked.connect(lambda: self.tools_menu.exec(btn_tools.mapToGlobal(btn_tools.rect().bottomLeft())))
-        btn_set = icon_button("gear", tr("Einstellungen: Ingame-Overlay, Design, Hotkeys, Warnungen"))
+        btn_set = icon_button("gear", tr("Einstellungen: Autostart, Ingame-Overlay, Design, Hotkeys, Warnungen"))
         btn_set.clicked.connect(lambda: SettingsDialog(self).exec())
         head.addWidget(self.btn_tweaks)
         head.addWidget(btn_tools)
@@ -6503,6 +6606,31 @@ class Overlay(RoundedWidget):
         self.btn_gaming.setEnabled(True)
         self.btn_gaming_undo.setEnabled(True)
 
+    def update_autostart_button(self):
+        on = autostart_enabled()
+        tray = getattr(self, "tray", None)
+        if tray is not None and hasattr(tray, "act_autostart"):
+            tray.act_autostart.setChecked(on)
+
+    def toggle_autostart(self, parent=None):
+        want = not autostart_enabled()
+        err = set_autostart(want)
+        self.update_autostart_button()
+        if err:
+            box = QMessageBox(parent or self)
+            box.setWindowTitle("TimeTaskTweak")
+            box.setIcon(QMessageBox.Warning)
+            box.setText(err)
+            box.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            box.exec()
+            return
+        tray = getattr(self, "tray", None)
+        if tray is not None:
+            tray.showMessage("TimeTaskTweak",
+                             tr("Autostart ist an: TimeTaskTweak startet mit Windows im Hintergrund.") if want
+                             else tr("Autostart ist aus: TimeTaskTweak startet nicht mehr mit Windows."),
+                             QSystemTrayIcon.Information, 3000)
+
     def hide_to_tray(self):
         self.hide()
         tray = getattr(self, "tray", None)
@@ -6933,6 +7061,7 @@ class SettingsDialog(QDialog):
         self.hk = hk_settings()
         lay = QVBoxLayout(self)
         tabs = QTabWidget()
+        tabs.addTab(self._tab_general(), tr("Allgemein"))
         tabs.addTab(self._tab_ingame(), tr("Ingame-Overlay"))
         tabs.addTab(self._tab_design(), tr("Design"))
         tabs.addTab(self._tab_hotkeys(), tr("Hotkeys"))
@@ -6970,6 +7099,34 @@ class SettingsDialog(QDialog):
             c.addItem(v, k)
         c.setCurrentIndex(max(0, c.findData(cur)))
         return c
+
+    def _tab_general(self):
+        """V6.8: Autostart. Wirkt sofort beim Klick (nicht erst mit „Speichern“)."""
+        w = QWidget()
+        f = QFormLayout(w)
+        self.btn_auto = QPushButton()
+        self.btn_auto.setCheckable(True)
+        self.btn_auto.setMinimumHeight(34)
+        self.btn_auto.setToolTip(tr("TimeTaskTweak beim Windows-Start automatisch im Hintergrund (Infobereich) starten."))
+        self.btn_auto.clicked.connect(self._toggle_auto)
+        f.addRow(self.btn_auto)
+        f.addRow(self._hint(tr("Ist der Autostart an, startet TimeTaskTweak beim Anmelden ohne Intro im Hintergrund "
+                               "(Symbol im Infobereich, Doppelklick öffnet das Fenster). Die Änderung gilt sofort. "
+                               "Keine Administratorrechte nötig.")))
+        self._show_auto()
+        return w
+
+    def _show_auto(self):
+        on = autostart_enabled()
+        self.btn_auto.setChecked(on)
+        self.btn_auto.setText("🚀 " + (tr("Mit Windows starten: AN") if on else tr("Mit Windows starten: AUS")))
+        self.btn_auto.setStyleSheet(
+            "QPushButton{background:#1f9d55;color:white;font-weight:600;border-radius:8px;padding:6px 14px;}" if on else
+            "QPushButton{background:#b3261e;color:white;font-weight:600;border-radius:8px;padding:6px 14px;}")
+
+    def _toggle_auto(self):
+        self.ov.toggle_autostart(self)
+        self._show_auto()
 
     def _tab_ingame(self):
         w = QWidget()
@@ -8166,6 +8323,11 @@ class TrayIcon(QSystemTrayIcon):
         self.act_diag = QAction(tr("Maus-Diagnose (10 s)"), self.menu)
         self.menu.addAction(self.act_notes)
         self.menu.addAction(self.act_diag)
+        self.act_autostart = QAction(tr("Mit Windows starten"), self.menu)
+        self.act_autostart.setCheckable(True)
+        self.act_autostart.setChecked(autostart_enabled())
+        self.act_autostart.triggered.connect(lambda: overlay.toggle_autostart())
+        self.menu.addAction(self.act_autostart)
         self.menu.addSeparator()
         self.menu.addAction(act_quit)
         self.setContextMenu(self.menu)
@@ -8175,6 +8337,7 @@ class TrayIcon(QSystemTrayIcon):
     def update_menu(self):
         self.act_toggle.setText(tr("Overlay ausblenden") if self.overlay.isVisible()
                                 else tr("Overlay anzeigen"))
+        self.act_autostart.setChecked(autostart_enabled())
 
     def _activated(self, reason):
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
@@ -8285,6 +8448,10 @@ def main():
         SetupToolsDialog().exec()
         sys.exit(0)
 
+    # V6.8: beim Windows-Start (--autostart) ohne Intro direkt in den Infobereich
+    autostarted = "--autostart" in sys.argv
+    autostart_refresh_path()
+
     monitor = InputMonitor()
     monitor.start()
     app.aboutToQuit.connect(monitor.stop)
@@ -8323,8 +8490,13 @@ def main():
         overlay.adjustSize()
         target = overlay.design_target()
         overlay.setGeometry(target)
-        overlay.setWindowOpacity(0.0)
-        overlay.show()
+        quiet = autostarted and tray is not None
+        if quiet:
+            overlay.setWindowOpacity(1.0)
+            overlay.winId()                    # Fenster anlegen, ohne es zu zeigen
+        else:
+            overlay.setWindowOpacity(0.0)
+            overlay.show()
         overlay.allow_show_msg()
         overlay.start_gpu()
         overlay.refresh_states()
@@ -8333,9 +8505,13 @@ def main():
             msg = " ".join(x for x in (tools_autostart(), ab_apply_on_start()) if x)
         except Exception as e:
             msg = str(e)
-        QTimer.singleShot(2500, ask_tools)
+        if not autostarted:
+            QTimer.singleShot(2500, ask_tools)
         if msg and tray is not None:
             tray.showMessage("TimeTaskTweak", msg, QSystemTrayIcon.Warning, 5000)
+        if quiet:
+            tray.update_menu()
+            return
         splash.morph(target)
 
         def fade_in():
@@ -8402,8 +8578,11 @@ def main():
         elif box.clickedButton() is b_never:
             _ttt_set("AB_Ask", "0")
 
-    splash.finished_intro.connect(go)
-    splash.start()
+    if autostarted and tray is not None:
+        QTimer.singleShot(0, go)
+    else:
+        splash.finished_intro.connect(go)
+        splash.start()
     sys.exit(app.exec())
 
 
