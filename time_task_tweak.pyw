@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.8"
-APP_BETA = False        # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.8.1"
+APP_BETA = True         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -559,6 +559,12 @@ TR.update({
     'Maus': ('Mouse', 'Мышь'),
     'Experiment: Fortnite-Maus/Tasten nach dem Anwenden sperren (schreibgeschützt)': ('Experiment: lock Fortnite mouse/keys after applying (read-only)', 'Эксперимент: заблокировать мышь/клавиши Fortnite после применения (только чтение)'),
     'Sperre aufheben': ('Unlock', 'Снять блокировку'),
+    'Fortnite-Einstellungen nach dem Anwenden sperren (schreibgeschützt, Experiment)': ('Lock Fortnite settings after applying (read-only, experiment)', 'Блокировать настройки Fortnite после применения (только чтение, эксперимент)'),
+    'Fortnite-Einstellungen sind gesperrt': ('Fortnite settings are locked', 'Настройки Fortnite заблокированы'),
+    'Fortnite konnte neuere Einstellungen wegen der Sperre nicht speichern. „Aktuelle Einstellungen speichern“ übernimmt automatisch diesen neuesten Stand.': ('Fortnite could not save newer settings because of the lock. "Save current settings" automatically uses this newest state.', 'Fortnite не смог сохранить более новые настройки из-за блокировки. «Сохранить текущие настройки» автоматически возьмёт это последнее состояние.'),
+    'Fortnite-Einstellungen wurden gesperrt (Experiment). Starte jetzt Fortnite und prüfe Grafik, Maus und Tasten.': ('Fortnite settings were locked (experiment). Now start Fortnite and check graphics, mouse and keys.', 'Настройки Fortnite заблокированы (эксперимент). Запустите Fortnite и проверьте графику, мышь и клавиши.'),
+    'Hinweis: Ohne Sperre übernimmt Fortnite beim Login Maus, Tasten und einen Teil der Grafik aus deinem Epic-Konto.': ('Note: Without the lock, Fortnite takes mouse, keys and part of the graphics from your Epic account at login.', 'Примечание: без блокировки Fortnite при входе берёт мышь, клавиши и часть графики из аккаунта Epic.'),
+    'Setzt ClientSettings.Sav (Maus/Tasten) und GameUserSettings.ini (Grafik) schreibgeschützt, damit Fortnite sie beim Start nicht mit den Werten aus dem Epic-Konto überschreibt.\nSolange gesperrt, speichert Fortnite Änderungen im Spiel nicht dauerhaft. Mit „Sperre aufheben“ jederzeit rückgängig.': ('Makes ClientSettings.Sav (mouse/keys) and GameUserSettings.ini (graphics) read-only so Fortnite does not overwrite them with your Epic account values at startup.\nWhile locked, Fortnite does not keep in-game changes. Undo any time with "Unlock".', 'Делает ClientSettings.Sav (мышь/клавиши) и GameUserSettings.ini (графика) доступными только для чтения, чтобы Fortnite при запуске не перезаписал их значениями из аккаунта Epic.\nПока блокировка включена, Fortnite не сохраняет изменения в игре. Отменить можно кнопкой «Снять блокировку».'),
     'ClientSettings.Sav ist gesperrt': ('ClientSettings.Sav is locked', 'ClientSettings.Sav заблокирован'),
     'ClientSettings.Sav wurde gesperrt (Experiment). Starte jetzt Fortnite und prüfe Maus und Tasten.': ('ClientSettings.Sav was locked (experiment). Now start Fortnite and check mouse and keys.', 'ClientSettings.Sav заблокирован (эксперимент). Запустите Fortnite и проверьте мышь и клавиши.'),
     'Sperre aufgehoben – Fortnite kann die Datei wieder speichern.': ('Unlocked – Fortnite can save the file again.', 'Блокировка снята – Fortnite снова может сохранять файл.'),
@@ -3502,7 +3508,10 @@ def sl_save(gid, name):
     for key, root, rel in _sl_iter_files(gid):
         target = os.path.join(tmp, key, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copy2(os.path.join(root, rel), target)
+        srcf = os.path.join(root, rel)
+        if gid == "fortnite" and rel.lower() == "clientsettings.sav":
+            srcf = fn_newer_tmp() or srcf      # gesperrte .Sav ist veraltet -> Fortnites letzte Speicherung nehmen
+        shutil.copy2(srcf, target)
         os.chmod(target, 0o666)          # Sperre (Schreibschutz) nicht mit ins Profil übernehmen
         n += 1
     if not n:
@@ -3521,7 +3530,8 @@ def _file_hash(path):
     return h.hexdigest()
 
 
-def sl_apply(gid, name):
+def sl_apply(gid, name, lock=None):
+    """lock: True/False = Fortnite-Sperre danach setzen/aufheben, None = vorherigen Zustand beibehalten."""
     if sl_game_running(gid):
         raise OSError(tr("Bitte zuerst das Spiel schließen.") + (" " + tr("Bei CS2 auch Steam komplett beenden.") if gid == "cs2" else ""))
     src = os.path.join(SL_DIR, gid, name)
@@ -3533,6 +3543,9 @@ def sl_apply(gid, name):
             sl_save(gid, SL_AUTO)              # aktuellen Stand automatisch sichern
         except OSError:
             pass
+    was_locked = bool(fn_lock_state()) if gid == "fortnite" else False
+    if gid == "fortnite":
+        fn_set_lock(False)
     n = 0
     for key in os.listdir(src):
         root = roots.get(key)
@@ -3556,6 +3569,14 @@ def sl_apply(gid, name):
                 n += 1
     if not n:
         raise OSError(tr("Das Profil passt nicht zu den Ordnern auf diesem PC."))
+    if gid == "fortnite":
+        # Liegengebliebene ClientSettings.Sav.tmp (Fortnite konnte wegen der Sperre nicht speichern) entfernen –
+        # sie ist jetzt im Auto-Backup gesichert und würde sonst als "neuere" Fortnite-Speicherung gelten.
+        try:
+            os.remove(_fn_sav() + ".tmp")
+        except OSError:
+            pass
+        fn_set_lock(was_locked if lock is None else lock)
     return n
 
 
@@ -3666,7 +3687,10 @@ def _sl_files(gid, base=None):
                 yield f.lower(), os.path.join(dp, f)
     else:
         for key, root, rel in _sl_iter_files(gid):
-            yield os.path.basename(rel).lower(), os.path.join(root, rel)
+            path = os.path.join(root, rel)
+            if gid == "fortnite" and rel.lower() == "clientsettings.sav":
+                path = fn_newer_tmp() or path
+            yield os.path.basename(rel).lower(), path
 
 
 def _ue_summary(d):
@@ -3841,18 +3865,37 @@ def _fn_sav():
     return _local("FortniteGame", "Saved", "Config", "ClientSettings.Sav")
 
 
+def _fn_lock_files():
+    return [_fn_sav(), _local("FortniteGame", "Saved", "Config", "WindowsClient", "GameUserSettings.ini")]
+
+
 def fn_lock_state():
-    p = _fn_sav()
-    if not os.path.isfile(p):
+    """True, wenn eine der Fortnite-Dateien schreibgeschützt ist; None, wenn Fortnite nicht gefunden wurde."""
+    files = [p for p in _fn_lock_files() if os.path.isfile(p)]
+    if not files:
         return None
-    return not (os.stat(p).st_mode & 0o200)
+    return any(not (os.stat(p).st_mode & 0o200) for p in files)
 
 
 def fn_set_lock(lock):
-    """Experiment: ClientSettings.Sav schreibgeschützt setzen, damit Fortnite sie nicht überschreibt."""
+    """Experiment: ClientSettings.Sav und GameUserSettings.ini schreibgeschützt setzen,
+    damit Fortnite sie beim Start nicht mit den Werten aus dem Epic-Konto überschreibt."""
+    for p in _fn_lock_files():
+        if os.path.isfile(p):
+            os.chmod(p, 0o444 if lock else 0o666)
+
+
+def fn_newer_tmp():
+    """Fortnite speichert erst nach ClientSettings.Sav.tmp und benennt dann um. Ist die .Sav gesperrt,
+    klappt das Umbenennen nicht: die .tmp bleibt liegen und enthält Fortnites echte, neuere Einstellungen."""
     p = _fn_sav()
-    if os.path.isfile(p):
-        os.chmod(p, 0o444 if lock else 0o666)
+    t = p + ".tmp"
+    try:
+        if os.path.getsize(t) > 0 and os.path.getmtime(t) > os.path.getmtime(p):
+            return t
+    except OSError:
+        pass
+    return None
 
 
 def sl_delete(gid, name):
@@ -7744,10 +7787,10 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         lay.addLayout(srow)
 
         lrow = QHBoxLayout()
-        self.cb_lock = QCheckBox(tr("Experiment: Fortnite-Maus/Tasten nach dem Anwenden sperren (schreibgeschützt)"))
+        self.cb_lock = QCheckBox(tr("Fortnite-Einstellungen nach dem Anwenden sperren (schreibgeschützt, Experiment)"))
         self.cb_lock.setStyleSheet("QCheckBox { color: #f5a524; font: 12px 'Segoe UI'; }")
-        self.cb_lock.setToolTip(tr("Setzt ClientSettings.Sav schreibgeschützt, damit Fortnite sie nicht mit den Werten aus dem Epic-Konto überschreibt.\n"
-                                   "Kann Fortnite-Speicherfehler auslösen. Mit „Sperre aufheben“ jederzeit rückgängig."))
+        self.cb_lock.setToolTip(tr("Setzt ClientSettings.Sav (Maus/Tasten) und GameUserSettings.ini (Grafik) schreibgeschützt, damit Fortnite sie beim Start nicht mit den Werten aus dem Epic-Konto überschreibt.\n"
+                                   "Solange gesperrt, speichert Fortnite Änderungen im Spiel nicht dauerhaft. Mit „Sperre aufheben“ jederzeit rückgängig."))
         lrow.addWidget(self.cb_lock, 1)
         self.btn_unlock = QPushButton(tr("Sperre aufheben"))
         self.btn_unlock.clicked.connect(self._unlock)
@@ -7784,8 +7827,12 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         if is_fn:
             lk = fn_lock_state()
             self.btn_unlock.setEnabled(bool(lk))
+            self.cb_lock.setChecked(bool(lk))
             if lk:
-                state += "  ·  🔒 " + tr("ClientSettings.Sav ist gesperrt")
+                state += "  ·  🔒 " + tr("Fortnite-Einstellungen sind gesperrt")
+                if fn_newer_tmp():
+                    state += "\n⚠ " + tr("Fortnite konnte neuere Einstellungen wegen der Sperre nicht speichern. "
+                                          "„Aktuelle Einstellungen speichern“ übernimmt automatisch diesen neuesten Stand.")
         self.lbl_state.setText(state + "\n" + tr(SL_GAMES[gid]["note"]))
         self.lst.clear()
         for n in sl_profiles(gid):
@@ -7838,21 +7885,18 @@ QLineEdit { background: rgba(0,0,0,0.35); color: #dfe5f2; border: 1px solid rgba
         if not name:
             self._msg(tr("Bitte ein Profil auswählen."), False)
             return
+        want_lock = self.cb_lock.isChecked()
         try:
-            n = sl_apply(self._gid(), name)
+            n = sl_apply(self._gid(), name, lock=want_lock if self._gid() == "fortnite" else None)
         except Exception as e:
             self._msg(str(e), False)
             return
         self._reload()
         extra = ""
-        if self._gid() == "fortnite" and self.cb_lock.isChecked():
-            try:
-                fn_set_lock(True)
-                extra = "\n" + tr("ClientSettings.Sav wurde gesperrt (Experiment). Starte jetzt Fortnite und prüfe Maus und Tasten.")
-            except OSError as e:
-                extra = "\n" + str(e)
+        if self._gid() == "fortnite" and want_lock:
+            extra = "\n" + tr("Fortnite-Einstellungen wurden gesperrt (Experiment). Starte jetzt Fortnite und prüfe Grafik, Maus und Tasten.")
         elif self._gid() == "fortnite":
-            extra = "\n" + tr("Hinweis: Maus und Tasten übernimmt Fortnite aus deinem Epic-Konto, nicht aus dem Profil.")
+            extra = "\n" + tr("Hinweis: Ohne Sperre übernimmt Fortnite beim Login Maus, Tasten und einen Teil der Grafik aus deinem Epic-Konto.")
         elif self._gid() == "valorant":
             extra = "\n" + tr("Hinweis: Die Tastenbelegung übernimmt VALORANT aus deinem Riot-Konto.")
         self._msg(tr("Profil angewendet (%d Dateien). Starte jetzt das Spiel.") % n + extra)

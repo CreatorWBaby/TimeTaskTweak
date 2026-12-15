@@ -3,6 +3,20 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.8.1
+[de]
+- Fix Setting Locker (Fortnite): War die Sperre aktiv, konnte Fortnite seine Maus- und Tasteneinstellungen nicht mehr speichern (sie landeten in ClientSettings.Sav.tmp). Dadurch speicherte der Setting Locker in jedes neue Profil den alten, gesperrten Stand – alle Profile hatten dieselben Maus/Tasten. Jetzt wird immer Fortnites neueste Speicherung übernommen, auch für die Anzeige „Aktuelle Einstellungen“ und das Auto-Backup.
+- Fix Setting Locker (Fortnite): Beim Anwenden wird die liegengebliebene ClientSettings.Sav.tmp entfernt, und die Sperre bleibt so, wie sie war (Häkchen zeigt den echten Zustand). Auch das Anwenden per Tastenkürzel hebt die Sperre nicht mehr still auf.
+- Verbessert: Die Sperre (Experiment) schützt jetzt auch die Grafik (GameUserSettings.ini), damit Fortnite beim Login nicht Werte aus dem Epic-Konto zurückspielt (z. B. Vegetation, Lautstärke).
+[en]
+- Fix Setting Locker (Fortnite): While the lock was on, Fortnite could no longer save its mouse and key settings (they ended up in ClientSettings.Sav.tmp). So Setting Locker stored the old, locked state in every new profile – all profiles had the same mouse/keys. Fortnite's newest save is now always used, also for "current settings" and the auto backup.
+- Fix Setting Locker (Fortnite): Applying removes the leftover ClientSettings.Sav.tmp and keeps the lock as it was (the checkbox shows the real state). Applying via hotkey no longer silently removes the lock.
+- Improved: The lock (experiment) now also protects graphics (GameUserSettings.ini), so Fortnite does not restore values from the Epic account at login (e.g. foliage, volume).
+[ru]
+- Исправлено, Setting Locker (Fortnite): при включённой блокировке Fortnite не мог сохранить настройки мыши и клавиш (они оставались в ClientSettings.Sav.tmp). Поэтому Setting Locker записывал в каждый новый профиль старое заблокированное состояние – у всех профилей были одинаковые мышь/клавиши. Теперь всегда берётся последнее сохранение Fortnite, также для «текущих настроек» и автокопии.
+- Исправлено, Setting Locker (Fortnite): при применении удаляется оставшийся ClientSettings.Sav.tmp, а блокировка остаётся как была (флажок показывает реальное состояние). Применение по горячей клавише больше не снимает блокировку незаметно.
+- Улучшено: блокировка (эксперимент) теперь защищает и графику (GameUserSettings.ini), чтобы Fortnite при входе не возвращал значения из аккаунта Epic (например, растительность, громкость).
+
 ## V6.8
 [de]
 - Neu: Schalter „🚀 Mit Windows starten“ (in den Einstellungen ⚙ › Allgemein und im Rechtsklick-Menü des Symbols im Infobereich). Er zeigt an, ob TimeTaskTweak beim Windows-Start mitstartet, und schaltet das per Klick ein oder aus. Beim Autostart läuft das Programm ohne Intro direkt im Hintergrund (Infobereich). Keine Administratorrechte nötig.
