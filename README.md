@@ -21,14 +21,12 @@ Windows SmartScreen oder dein Virenscanner können bei neuen, unsignierten Progr
 - Start-Animation mit sanftem Übergang ins Programmfenster
 - **Updates über GitHub**: sucht beim Start nach neuen Versionen, zeigt die Patch Notes und installiert auf Wunsch direkt
 - **MSI Afterburner** (Schalter unter Tweaks › MSI Afterburner): läuft Afterburner, zeigt das Overlay zusätzlich GPU-Temperatur, -Auslastung, Takt, VRAM, Lüfter, Power, FPS und CPU-Werte (nur lesend; welche Werte es gibt, legst du in Afterburner unter Einstellungen › Überwachung fest). Über ⚙ lässt sich Afterburner mit TimeTaskTweak starten und bei jedem Start ein Afterburner-Profil (1–5) laden
-- **Setting Locker** (Tweaks › 🔒 Setting Locker): Grafik-Einstellungen und Tastenbelegung für Fortnite, CS2, VALORANT und Warzone als Profile speichern und schnell wechseln. Profile liegen unter Dokumente\TimeTaskTweak\Setting Locker und bleiben auch nach einer Deinstallation erhalten.
-- **Setting Locker** unterstützt außerdem Apex Legends, Overwatch 2 und Rainbow Six Siege; Profile lassen sich als Datei exportieren und importieren
 - **Spielmodus** (Tweaks › Spielmodus, ⚙ für die Liste): senkt während eines Spiels die Priorität von Hintergrundprogrammen und setzt sie danach automatisch zurück
 - **Latenz-Verlauf** (📈): Maus, Tastatur und Ping der letzten 5–60 Minuten als Diagramm, mit CSV-Export
 - **Tweaks sichern/wiederherstellen** (💾 / ↺): alle Schalterstellungen in einer Datei unter Dokumente\TimeTaskTweak\Tweak-Backups
 - **Ingame-Overlay** (⚙ › Ingame-Overlay): beim Spielstart wird das große Fenster ausgeblendet und ein kleines Overlay in einer Ecke eingeblendet (Standard oder Erweitert), ein/aus mit Strg+Umschalt+F9. Kein Eingriff ins Spiel; bei exklusivem Vollbild nicht sichtbar (dann randloses Fenster nutzen)
 - **FPS und 1%-Lows** (aus RivaTuner/MSI Afterburner) mit Warnung bei Einbrüchen, **Temperatur-Warnung** für GPU/CPU
-- **Hotkeys** für Fenster, Ingame-Overlay, Spielmodus und Setting-Locker-Profile
+- **Hotkeys** für Fenster, Ingame-Overlay und Spielmodus
 - **Werkzeuge** (🧰): Latenz-Verlauf, Netzwerk-Check (Ping/Verlust/Jitter zu Spiele-Rechenzentren), Sensitivity-Umrechner
 - **Gaming-Einstellungen mit einem Klick** inkl. Rückgängig, **Overlay-Design** (Position, Größe, Farben, Werte), Profile als **Text-Code teilen**
 - Läuft im Hintergrund mit Symbol im Infobereich; ✕ blendet das Overlay nur aus
