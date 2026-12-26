@@ -3,6 +3,14 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.8.2
+[de]
+- Neu: Neues Logo als App-Icon (EXE, Installer, Desktop, Fenster und Infobereich).
+[en]
+- New: New logo as the app icon (EXE, installer, desktop, windows and system tray).
+[ru]
+- Новое: новый логотип в качестве значка приложения (EXE, установщик, рабочий стол, окна и область уведомлений).
+
 ## V6.8.1
 [de]
 - Entfernt: Der Setting Locker (Spiel-Einstellungen als Profile speichern, Export/Import, Code teilen, Fortnite-Sperre und die Profil-Tastenkürzel). Spiele wie Fortnite holen Maus und Tasten beim Login aus dem Konto, deshalb konnte er nicht zuverlässig funktionieren. Bereits gespeicherte Profile in Dokumente\TimeTaskTweak\Setting Locker werden nicht gelöscht.

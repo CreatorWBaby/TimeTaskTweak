@@ -1,4 +1,4 @@
-# TimeTaskTweak 6.8.1
+# TimeTaskTweak 6.8.2
 
 Kleines Always-on-top-Overlay für Windows, das **Maus-**, **Tastatur-** und **GPU-Latenz** anzeigt – plus Tweaks, mit denen man die Latenz direkt im Programm senken (und wieder zurücksetzen) kann.
 
