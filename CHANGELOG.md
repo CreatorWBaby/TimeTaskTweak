@@ -3,13 +3,19 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
-## V6.8.2
+## V6.8.3
 [de]
 - Neu: Neues Logo als App-Icon (EXE, Installer, Desktop, Fenster und Infobereich).
+- Fix: Das Update V6.8.2 enthielt versehentlich noch das alte Programm mit dem alten Logo und wurde deshalb immer wieder angeboten.
+- Verbessert: Der Installer frischt den Icon-Speicher von Windows auf, damit das neue Logo auf jedem PC erscheint.
 [en]
 - New: New logo as the app icon (EXE, installer, desktop, windows and system tray).
+- Fix: Update V6.8.2 accidentally still contained the old program with the old logo and was therefore offered again and again.
+- Improved: The installer refreshes the Windows icon cache so the new logo appears on every PC.
 [ru]
 - Новое: новый логотип в качестве значка приложения (EXE, установщик, рабочий стол, окна и область уведомлений).
+- Исправлено: обновление V6.8.2 по ошибке содержало старую программу со старым логотипом и поэтому предлагалось снова и снова.
+- Улучшено: установщик обновляет кэш значков Windows, чтобы новый логотип появился на каждом ПК.
 
 ## V6.8.1
 [de]

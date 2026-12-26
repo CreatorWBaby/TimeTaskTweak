@@ -2,10 +2,13 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.8.2"
+  #define MyAppVersion "6.8.3"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
+; Windows merkt sich Icons pro Dateipfad. Bei einem neuen Logo diesen Namen ändern (z. B. ttt-logo3.ico),
+; damit jeder PC das neue Bild lädt statt des alten aus dem Icon-Cache.
+#define MyAppIcon "ttt-logo2.ico"
 
 [Setup]
 AppId={{B3F1C2D4-7A55-4E0B-9C1E-5D2A8F6E1A11}
@@ -19,7 +22,7 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 ShowLanguageDialog=yes
 SetupIconFile=ttt.ico
-UninstallDisplayIcon={app}\ttt.ico
+UninstallDisplayIcon={app}\{#MyAppIcon}
 UninstallDisplayName={#MyAppName}
 OutputDir=installer_output
 OutputBaseFilename=TimeTaskTweak_Installer
@@ -28,6 +31,8 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 CloseApplications=yes
+; Explorer nach der Installation anweisen, alle Icons neu zu laden
+ChangesAssociations=yes
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"; LicenseFile: "HAFTUNG_de.txt"
@@ -72,12 +77,14 @@ Name: "autostart"; Description: "{cm:AutostartTask}"; Flags: unchecked
 
 [Files]
 Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ttt.ico"; DestDir: "{app}"; DestName: "{#MyAppIcon}"; Flags: ignoreversion
+; Alter Name bleibt für bereits angeheftete Verknüpfungen (Taskleiste/Start) erhalten
 Source: "ttt.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ttt.ico"
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\ttt.ico"
-Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstallexe}"; IconFilename: "{app}\ttt.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIcon}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIcon}"
+Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstallexe}"; IconFilename: "{app}\{#MyAppIcon}"
 
 [Registry]
 ; Gewählte Sprache -> das Programm startet in derselben Sprache
@@ -86,6 +93,8 @@ Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Lan
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TimeTaskTweak"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Tasks: autostart
 
 [Run]
+; Icon-Cache von Windows auffrischen, damit überall das aktuelle Logo erscheint
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoesntexist
 ; Afterburner/RivaTuner: geführte Installation von der MSI-Seite + Start-Aufgaben (eine Windows-Abfrage für Adminrechte)
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--setup-tools"; Verb: "runas"; Flags: shellexec waituntilterminated skipifsilent; Tasks: abtools
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent

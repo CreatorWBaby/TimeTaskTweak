@@ -18,6 +18,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Version im Code muss zum Release-Tag passen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $code = Get-Content time_task_tweak.pyw -Raw -Encoding UTF8
+          if ($code -notmatch "(?m)^APP_VERSION = `"$([regex]::Escape($v))`"") { throw "APP_VERSION passt nicht zum Tag v$v. Wurde der neue Code schon in main uebernommen?" }
+          if ($code -notmatch "(?m)^APP_BETA = False") { throw "APP_BETA steht noch auf True." }
+
       - name: Abhängigkeiten installieren
         run: python -m pip install -r requirements.txt pyinstaller
 
