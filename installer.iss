@@ -2,7 +2,7 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.8.3"
+  #define MyAppVersion "6.8.4"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
@@ -102,6 +102,18 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
 [Code]
+// Alte Versionen (bis 6.8.3) vererben beim Update die PyInstaller-Variablen der laufenden EXE an den
+// Installer. Ohne Bereinigung sucht die neu gestartete EXE ihre python312.dll im gelöschten Temp-Ordner
+// der alten Instanz. Der Schalter gilt für alles, was dieser Installer startet.
+function SetEnvironmentVariable(lpName, lpValue: String): BOOL;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+function InitializeSetup: Boolean;
+begin
+  SetEnvironmentVariable('PYINSTALLER_RESET_ENVIRONMENT', '1');
+  Result := True;
+end;
+
 function RelaunchRequested: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';

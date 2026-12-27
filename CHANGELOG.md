@@ -3,6 +3,14 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.8.4
+[de]
+- Fix: Nach einem Update erschien beim automatischen Neustart die Meldung „Failed to load Python DLL … python312.dll“. Das Programm startet nach dem Update jetzt wieder normal.
+[en]
+- Fix: After an update, the automatic restart showed the message "Failed to load Python DLL … python312.dll". The program now starts normally again after updating.
+[ru]
+- Исправлено: после обновления при автоматическом перезапуске появлялось сообщение «Failed to load Python DLL … python312.dll». Теперь после обновления программа снова запускается нормально.
+
 ## V6.8.3
 [de]
 - Neu: Neues Logo als App-Icon (EXE, Installer, Desktop, Fenster und Infobereich).

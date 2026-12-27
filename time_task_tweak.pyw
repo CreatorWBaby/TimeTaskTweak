@@ -36,13 +36,33 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.8.3"
-APP_BETA = False        # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.8.4"
+APP_BETA = True        # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
 APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "TimeTaskTweak")
 BACKUP_FILE = os.path.join(APP_DIR, "backup.json")
+
+
+def fresh_start_env():
+    """Umgebung für Programme, die TimeTaskTweak (auch indirekt, z. B. über den Installer) neu starten.
+    Die EXE entpackt sich in einen Temp-Ordner (_MEI...) und merkt sich ihn in Umgebungsvariablen. Erbt
+    eine neu gestartete EXE diese Variablen, sucht sie die python312.dll im Ordner der alten, schon
+    beendeten Instanz ("Failed to load Python DLL"). PYINSTALLER_RESET_ENVIRONMENT=1 verhindert das."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("_PYI_")}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
+def shell_execute_fresh(verb, path, params):
+    """ShellExecute mit derselben Bereinigung; dort lässt sich keine eigene Umgebung übergeben,
+    deshalb gilt der Schalter kurz für den eigenen Prozess."""
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    try:
+        return ctypes.windll.shell32.ShellExecuteW(None, verb, path, params, None, 1)
+    finally:
+        os.environ.pop("PYINSTALLER_RESET_ENVIRONMENT", None)
 
 
 # ---------------------------------------------------------------------------
@@ -2394,8 +2414,7 @@ class TimerResTweak(Tweak):
             return True, ""
         cmd = ([sys.executable] if FROZEN else [sys.executable, os.path.abspath(__file__)])
         cmd += ["--timer-res"]
-        env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
-        p = subprocess.Popen(cmd, env=env, creationflags=CREATE_NO_WINDOW | 0x00000200,
+        p = subprocess.Popen(cmd, env=fresh_start_env(), creationflags=CREATE_NO_WINDOW | 0x00000200,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, close_fds=True)
         time.sleep(1.5)
@@ -4526,7 +4545,7 @@ def setup_tools(progress=lambda pct, text: None):
 def relaunch_setup_tools():
     """Startet die Einrichtung mit Adminrechten (eine Windows-Abfrage)."""
     params = "--setup-tools" if FROZEN else '"%s" --setup-tools' % os.path.abspath(__file__)
-    return ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1) > 32
+    return shell_execute_fresh("runas", sys.executable, params) > 32
 
 
 # ---------------------------------------------------------------------------
@@ -5920,7 +5939,7 @@ class Overlay(RoundedWidget):
 
     def relaunch_admin(self):
         params = "--relaunch" if FROZEN else '"%s" --relaunch' % os.path.abspath(__file__)
-        rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, None, 1)
+        rc = shell_execute_fresh("runas", sys.executable, params)
         if rc > 32:
             self.app.quit()
 
@@ -7113,7 +7132,7 @@ class Updater(QObject):
         lang = {"de": "german", "en": "english", "ru": "russian"}[LANG]
         args = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1", "/LANG=" + lang]
         try:
-            subprocess.Popen([path] + args, close_fds=True, creationflags=0x00000008 | 0x00000200)
+            subprocess.Popen([path] + args, env=fresh_start_env(), close_fds=True, creationflags=0x00000008 | 0x00000200)
         except OSError as e:
             # V6.7: Verlangt Windows Adminrechte (740) oder blockiert der normale Start, über die Shell
             # starten; dann fragt Windows selbst nach (UAC) statt still zu scheitern.
@@ -7121,7 +7140,7 @@ class Updater(QObject):
                 self._on_failed(update_error_text(e))
                 return
             verb = "runas" if getattr(e, "winerror", None) == 740 else "open"
-            rc = ctypes.windll.shell32.ShellExecuteW(None, verb, path, subprocess.list2cmdline(args), None, 1)
+            rc = shell_execute_fresh(verb, path, subprocess.list2cmdline(args))
             if rc <= 32:
                 self._on_failed(update_error_text(e))
                 return
