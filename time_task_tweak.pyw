@@ -36,8 +36,8 @@ from collections import deque, Counter
 import bisect
 
 FROZEN = getattr(sys, "frozen", False)
-APP_VERSION = "6.8.4"
-APP_BETA = False        # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
+APP_VERSION = "6.8.5"
+APP_BETA = True         # Testversionen: True -> Anzeige "V6.7 beta"; für das Release auf False
 VERSION_LABEL = APP_VERSION + (" beta" if APP_BETA else "")
 AUTHOR = "W-BABY"
 CREATE_NO_WINDOW = 0x08000000
@@ -695,6 +695,7 @@ TR.update({
     'Ecke:': ('Corner:', 'Угол:'),
     'Eigene Ziele, mit Komma getrennt (z. B. Server-IP aus dem Spiel)': ('Own targets, comma separated (e.g. server IP from the game)', 'Свои цели через запятую (например, IP сервера из игры)'),
     'Ein Profil kann nur angewendet werden, solange das Spiel geschlossen ist (sonst überschreibt es das Spiel).': ('A profile can only be applied while the game is closed (otherwise the game overwrites it).', 'Профиль можно применить только при закрытой игре (иначе игра его перезапишет).'),
+    'Die Auswahl hier gilt sofort und bleibt gespeichert.': ('Your selection here applies immediately and stays saved.', 'Выбор здесь применяется сразу и сохраняется.'),
     'Ein- und ausschalten im Spiel mit dem Hotkey (Standard: Strg+Umschalt+F9). Das Overlay ist ein eigenes Fenster über dem Spiel, es greift nicht ins Spiel ein (kein Anti-Cheat-Risiko). Es funktioniert bei Fenster- und randlosem Vollbild. Bei exklusivem Vollbild verdeckt das Spiel jedes fremde Fenster – dann im Spiel auf „Randloses Fenster“ umstellen. FPS kommen aus RivaTuner (wird mit MSI Afterburner installiert).': ('Turn on and off in game with the hotkey (default: Ctrl+Shift+F9). The overlay is a separate window above the game and does not touch the game (no anti-cheat risk). It works in windowed and borderless fullscreen. In exclusive fullscreen the game covers every other window – switch the game to "Borderless window". FPS come from RivaTuner (installed with MSI Afterburner).', 'Включение и выключение в игре горячей клавишей (по умолчанию Ctrl+Shift+F9). Оверлей – отдельное окно поверх игры и не вмешивается в неё (без риска для античита). Работает в оконном и безрамочном режиме. В эксклюзивном полноэкранном режиме игра перекрывает все окна – переключите игру в «Окно без рамки». FPS берутся из RivaTuner (ставится вместе с MSI Afterburner).'),
     'Einbruch': ('Drop', 'Просадка'),
     'Einstellungen': ('Settings', 'Настройки'),
@@ -4336,7 +4337,7 @@ def gaming_preset_undo(progress=None):
 
 
 # --- Overlay-Design ---
-DESIGN_DEFAULT = {"hide_on_game": True, "mini_on": True, "mini_corner": "tl", "mini_mode": "standard",
+DESIGN_DEFAULT = {"hide_on_game": True, "mini_on": True, "mini_always": False, "mini_corner": "tl", "mini_mode": "standard",
                   "pos": "tr", "x": None, "y": None, "scale": 100, "alpha": 228,
                   "accent": "#7fb2ff", "value": "#ffffff", "label": "#8a93a6",
                   "rows": {"mouse": True, "key": True, "gpu": True, "fps": True, "temp": True, "ab": True, "net": True}}
@@ -4357,6 +4358,8 @@ def design_get():
         d["mini_corner"] = "tl"
     if d["mini_mode"] not in ("standard", "extended"):
         d["mini_mode"] = "standard"
+    for k in ("hide_on_game", "mini_on", "mini_always"):
+        d[k] = bool(d[k])
     d["scale"] = max(70, min(160, int(d.get("scale") or 100)))
     d["alpha"] = max(80, min(255, int(d.get("alpha") or 228)))
     for k in ("accent", "value", "label"):
@@ -4950,8 +4953,6 @@ class Overlay(RoundedWidget):
         self.design = design_get()
         self.live = {}
         self.mini = MiniOverlay(self)
-        self.mini_user = True        # per Hotkey ein-/ausgeschaltet
-        self.mini_force = False      # per Hotkey ohne Spiel eingeblendet
         self._auto_hidden = False
         self._game = None
         self._game_tick = 0
@@ -5419,7 +5420,7 @@ class Overlay(RoundedWidget):
         self._update_mini()
 
     def _update_mini(self):
-        want = self.mini_user and ((self._game and self.design["mini_on"]) or self.mini_force)
+        want = (self._game and self.design["mini_on"]) or self.design["mini_always"]
         if want and not self.mini.isVisible():
             self.mini.show()
         elif not want and self.mini.isVisible():
@@ -5568,12 +5569,15 @@ class Overlay(RoundedWidget):
             self._auto_hidden = False
             self.toggle_visible()
         elif action == "ingame":
+            # V6.8.5: Die Wahl wird gespeichert und gilt auch nach einem Neustart.
+            # Im Spiel: mini_on (wie das Häkchen in den Einstellungen), ohne Spiel: mini_always.
             if self.mini.isVisible():
-                self.mini_user = False
-                self.mini_force = False
+                self.design["mini_always"] = False
+                if self._game:
+                    self.design["mini_on"] = False
             else:
-                self.mini_user = True
-                self.mini_force = not (self._game and self.design["mini_on"])
+                self.design["mini_on" if self._game else "mini_always"] = True
+            design_save(self.design)
             self._update_mini()
             self._info(tr("Ingame-Overlay: %s") % (tr("an") if self.mini.isVisible() else tr("aus")) +
                        ("" if self._game else "  (" + tr("kein Spiel erkannt") + ")"))
@@ -6401,11 +6405,32 @@ class SettingsDialog(QDialog):
         self.cmb_mode.addItem(tr("Erweitert (alle gewählten Werte inkl. Afterburner)"), "extended")
         self.cmb_mode.setCurrentIndex(max(0, self.cmb_mode.findData(self.d["mini_mode"])))
         f.addRow(tr("Umfang:"), self.cmb_mode)
+        self.cb_hide.toggled.connect(self._ingame_changed)
+        self.cb_mini.toggled.connect(self._ingame_changed)
+        self.cmb_corner.currentIndexChanged.connect(self._ingame_changed)
+        self.cmb_mode.currentIndexChanged.connect(self._ingame_changed)
+        f.addRow(self._hint(tr("Die Auswahl hier gilt sofort und bleibt gespeichert.")))
         f.addRow(self._hint(tr("Ein- und ausschalten im Spiel mit dem Hotkey (Standard: Strg+Umschalt+F9). "
                                "Das Overlay ist ein eigenes Fenster über dem Spiel, es greift nicht ins Spiel ein (kein Anti-Cheat-Risiko). "
                                "Es funktioniert bei Fenster- und randlosem Vollbild. Bei exklusivem Vollbild verdeckt das Spiel jedes fremde Fenster – "
                                "dann im Spiel auf „Randloses Fenster“ umstellen. FPS kommen aus RivaTuner (wird mit MSI Afterburner installiert).")))
         return w
+
+    def _ingame_values(self, d):
+        """Auswahl aus dem Reiter Ingame-Overlay nach d übernehmen."""
+        if d["mini_on"] and not self.cb_mini.isChecked():
+            d["mini_always"] = False           # Overlay abgewählt -> auch ohne Spiel ausblenden
+        d["hide_on_game"] = self.cb_hide.isChecked()
+        d["mini_on"] = self.cb_mini.isChecked()
+        d["mini_corner"] = self.cmb_corner.currentData()
+        d["mini_mode"] = self.cmb_mode.currentData()
+
+    def _ingame_changed(self, *_a):
+        """V6.8.5: sofort speichern, damit die Auswahl auch ohne Klick auf „Speichern“ erhalten bleibt."""
+        d = design_get()
+        self._ingame_values(d)
+        design_save(d)
+        self.ov.apply_design()
 
     def _tab_design(self):
         w = QWidget()
@@ -6496,11 +6521,8 @@ class SettingsDialog(QDialog):
             cb.setChecked(True)
 
     def _save(self):
-        d = self.d
-        d["hide_on_game"] = self.cb_hide.isChecked()
-        d["mini_on"] = self.cb_mini.isChecked()
-        d["mini_corner"] = self.cmb_corner.currentData()
-        d["mini_mode"] = self.cmb_mode.currentData()
+        d = design_get()                       # aktueller Stand (der Hotkey kann inzwischen etwas geändert haben)
+        self._ingame_values(d)
         d["pos"] = self.cmb_pos.currentData()
         d["scale"] = self.sp_scale.value()
         d["alpha"] = round(self.sp_alpha.value() * 255 / 100)

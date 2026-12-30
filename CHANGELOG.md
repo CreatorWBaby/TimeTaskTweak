@@ -3,6 +3,20 @@
 Pro Version ein Abschnitt `## Vx.y` mit den Teilen `[de]`, `[en]`, `[ru]`.
 Der GitHub-Build übernimmt den Abschnitt der Release-Version als Patch Notes.
 
+## V6.8.5
+[de]
+- Fix: Einstellungen wie Ingame-Overlay, Design und Hotkeys gingen bei jedem Update verloren. Sie bleiben jetzt erhalten.
+- Verbessert: Das Ein- und Ausschalten des Ingame-Overlays per Hotkey wird gespeichert und gilt auch nach einem Neustart.
+- Verbessert: Die Auswahl unter Einstellungen › Ingame-Overlay gilt sofort und bleibt auch ohne Klick auf „Speichern“ erhalten.
+[en]
+- Fix: Settings such as the in-game overlay, design and hotkeys were lost with every update. They are now kept.
+- Improved: Turning the in-game overlay on or off with the hotkey is saved and still applies after a restart.
+- Improved: The selection under Settings › In-game overlay applies immediately and is kept even without clicking "Save".
+[ru]
+- Исправлено: настройки (игровой оверлей, дизайн, горячие клавиши) терялись при каждом обновлении. Теперь они сохраняются.
+- Улучшено: включение и выключение игрового оверлея горячей клавишей сохраняется и действует после перезапуска.
+- Улучшено: выбор в разделе «Настройки › Игровой оверлей» применяется сразу и сохраняется даже без нажатия «Сохранить».
+
 ## V6.8.4
 [de]
 - Fix: Nach einem Update erschien beim automatischen Neustart die Meldung „Failed to load Python DLL … python312.dll“. Das Programm startet nach dem Update jetzt wieder normal.

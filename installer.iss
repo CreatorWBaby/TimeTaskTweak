@@ -2,7 +2,7 @@
 ; Ablauf: Doppelklick -> Sprache wählen (Deutsch / English / Русский) -> Warnung akzeptieren
 ;         -> Installation -> Desktop-Icon (TTT). Deinstaller ist automatisch dabei.
 #ifndef MyAppVersion
-  #define MyAppVersion "6.8.4"
+  #define MyAppVersion "6.8.5 beta"
 #endif
 #define MyAppName "TimeTaskTweak"
 #define MyAppExeName "TimeTaskTweak.exe"
@@ -87,8 +87,9 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autoprograms}\{#MyAppName} ({cm:UninstallName})"; Filename: "{uninstallexe}"; IconFilename: "{app}\{#MyAppIcon}"
 
 [Registry]
+; (Der Schlüssel mit allen Einstellungen wird nur bei einer echten Deinstallation gelöscht, siehe [Code])
 ; Gewählte Sprache -> das Programm startet in derselben Sprache
-Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\TimeTaskTweak"; ValueType: string; ValueName: "Language"; ValueData: "{language}"
 ; Autostart (nur wenn angehakt). Entfernt wird er beim Deinstallieren im [Code], außer bei einem Update.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TimeTaskTweak"; ValueData: """{app}\{#MyAppExeName}"" --autostart"; Tasks: autostart
 
@@ -124,8 +125,34 @@ const
   RunApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B3F1C2D4-7A55-4E0B-9C1E-5D2A8F6E1A11}_is1';
 
+  AppKey = 'Software\TimeTaskTweak';
+
 var
-  SavedLastVersion: String;
+  SavedNames, SavedValues: TArrayOfString;
+
+// Alle Einstellungen des Programms merken. Die Deinstaller bis 6.8.4 löschen den ganzen Schlüssel auch bei
+// einem Update; dadurch gingen Ingame-Overlay, Design, Hotkeys usw. jedes Mal verloren.
+procedure SaveSettings;
+var
+  i: Integer;
+begin
+  if not RegGetValueNames(HKCU, AppKey, SavedNames) then
+    SetArrayLength(SavedNames, 0);
+  SetArrayLength(SavedValues, GetArrayLength(SavedNames));
+  for i := 0 to GetArrayLength(SavedNames) - 1 do
+    if not RegQueryStringValue(HKCU, AppKey, SavedNames[i], SavedValues[i]) then
+      SavedNames[i] := '';
+end;
+
+// Nur fehlende Werte zurückschreiben (z. B. bleibt die im Installer gewählte Sprache erhalten)
+procedure RestoreSettings;
+var
+  i: Integer;
+begin
+  for i := 0 to GetArrayLength(SavedNames) - 1 do
+    if (SavedNames[i] <> '') and not RegValueExists(HKCU, AppKey, SavedNames[i]) then
+      RegWriteStringValue(HKCU, AppKey, SavedNames[i], SavedValues[i]);
+end;
 
 // Uninstall-Befehl einer bereits installierten Version suchen (Benutzer- oder Systeminstallation)
 function GetOldUninstaller(var Cmd: String): Boolean;
@@ -146,17 +173,18 @@ begin
   Result := '';
   if GetOldUninstaller(Cmd) then
   begin
-    // "Zuletzt gesehene Version" merken, damit nach dem Update die Patch Notes erscheinen
-    RegQueryStringValue(HKCU, 'Software\TimeTaskTweak', 'LastVersion', SavedLastVersion);
     Exec('taskkill', '/IM {#MyAppExeName} /F /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    SaveSettings;
     Exec(Cmd, '/VERYSILENT /NORESTART /KEEPTWEAKS=1', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    RestoreSettings;
   end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and (SavedLastVersion <> '') then
-    RegWriteStringValue(HKCU, 'Software\TimeTaskTweak', 'LastVersion', SavedLastVersion);
+  // Noch einmal prüfen, falls der alte Deinstaller erst nach PrepareToInstall fertig wurde
+  if CurStep = ssPostInstall then
+    RestoreSettings;
   // Autostart gewählt: eine frühere Deaktivierung im Task-Manager aufheben
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('autostart') then
     RegDeleteValue(HKCU, RunApprovedKey, 'TimeTaskTweak');
@@ -176,9 +204,10 @@ begin
       DelTree(ExpandConstant('{userappdata}\TimeTaskTweak'), True, True, True);
     end;
     Exec('taskkill', '/IM {#MyAppExeName} /F /T', '', SW_HIDE, ewWaitUntilTerminated, rc);
-    // Autostart-Eintrag nur bei einer echten Deinstallation entfernen, nicht bei einem Update
+    // Einstellungen und Autostart-Eintrag nur bei einer echten Deinstallation entfernen, nicht bei einem Update
     if ExpandConstant('{param:KEEPTWEAKS|0}') <> '1' then
     begin
+      RegDeleteKeyIncludingSubkeys(HKCU, AppKey);
       RegDeleteValue(HKCU, RunKey, 'TimeTaskTweak');
       RegDeleteValue(HKCU, RunApprovedKey, 'TimeTaskTweak');
     end;
